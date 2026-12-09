@@ -1721,6 +1721,18 @@
         </div>
       </div>
 
+      <!-- ================= NOTIFICATION PERMISSION (first sign-in) ================= -->
+      <div class="picker-wrap" id="pushAskWrap">
+        <div class="picker-backdrop" id="pushAskBackdrop"></div>
+        <div class="picker" role="dialog" aria-label="Turn on notifications">
+          <div class="grabber"></div>
+          <p class="picker-title">Stay in the loop</p>
+          <p class="move-hint">Turn on notifications so you never miss a task, an approval or a deadline — even when the app is closed.</p>
+          <button class="btn accent" id="pushAskEnable" style="margin-top:1rem;">Turn on notifications</button>
+          <button class="picker-cancel" id="pushAskLater">Not now</button>
+        </div>
+      </div>
+
       <!-- ================= LEAVE CALENDAR (same custom calendar as the Due picker) ================= -->
       <div class="picker-wrap" id="leaveCalWrap">
         <div class="picker-backdrop" id="lcBackdrop"></div>
@@ -2231,8 +2243,12 @@
           team = tr.data || null;
         }
         setUser(buildAcct(prof, team));
-        await loadAll();
         applyUser();
+        navDirection = "fade";
+        navStack = [{ type:"screen", name:"today" }];
+        try{ history.replaceState({ tt:"today" }, ""); }catch(e){}
+        showScreen("today");
+        subscribeRealtime();
         syncNotifState();
         /* heal a rotated push subscription silently on sign-in: if
            permission is already granted and a subscription exists,
@@ -2240,11 +2256,13 @@
         if (window.TeamTaskPush && window.TeamTaskPush.syncSubscription && currentUser && currentUser.id){
           window.TeamTaskPush.syncSubscription(sb, currentUser.id).catch(function(){});
         }
-        navDirection = "fade";
-        navStack = [{ type:"screen", name:"today" }];
-        try{ history.replaceState({ tt:"today" }, ""); }catch(e){}
-        showScreen("today");
-        subscribeRealtime();
+        /* First sign-in on this device: ask for notification permission
+           right away (once), so nobody has to find the toggle. */
+        maybeAskPush();
+        /* Data loads in the background — the Today screen is already up,
+           so the splash hides in ~1s instead of waiting ~5s for every
+           list on slow data. Lists fill in as the data arrives. */
+        loadAll().catch(function(){});
         return true;
       }
       async function syncNotifState(){
@@ -2258,6 +2276,42 @@
           el.textContent = sub ? "On" : "Off";
         }catch(e){ el.textContent = "Off"; }
       }
+      /* First sign-in on this device: ask for notification permission
+         once, right away, instead of making the user find the toggle.
+         Only when the browser hasn't been asked yet (permission is
+         still "default") and we haven't asked before on this device.
+         The "Turn on" tap is a real user gesture, so the system
+         prompt shows properly. */
+      function maybeAskPush(){
+        try{
+          if (!("Notification" in window) || !("serviceWorker" in navigator) || !("PushManager" in window)) return;
+          if (Notification.permission !== "default") return;
+          if (localStorage.getItem("ttPushAsked")) return;
+          setTimeout(function(){ showPickerWrap($("#pushAskWrap")); }, 900);
+        }catch(e){}
+      }
+      $("#pushAskEnable").addEventListener("click", async function(){
+        try{ localStorage.setItem("ttPushAsked", "1"); }catch(e){}
+        hidePickerWrap($("#pushAskWrap"));
+        if (!window.TeamTaskPush){ toast("Notifications aren't ready yet"); return; }
+        if (!currentUser || !currentUser.id){ toast("Sign in first"); return; }
+        var el = $("#notifState"); if (el) el.textContent = "Enabling…";
+        try{
+          var res = await window.TeamTaskPush.enablePush(sb, currentUser.id);
+          if (res.ok){ syncNotifState(); toast("Notifications enabled"); }
+          else if (res.reason === "permission_denied"){ syncNotifState(); toast("Notifications are blocked — enable them in browser settings"); }
+          else if (res.reason === "unsupported"){ syncNotifState(); toast("Push notifications aren't supported in this browser"); }
+          else { syncNotifState(); toast("Couldn't enable notifications — try again"); }
+        }catch(e){ syncNotifState(); }
+      });
+      $("#pushAskLater").addEventListener("click", function(){
+        try{ localStorage.setItem("ttPushAsked", "1"); }catch(e){}
+        hidePickerWrap($("#pushAskWrap"));
+      });
+      $("#pushAskBackdrop").addEventListener("click", function(){
+        try{ localStorage.setItem("ttPushAsked", "1"); }catch(e){}
+        hidePickerWrap($("#pushAskWrap"));
+      });
       /* Notifications toggle (You tab) — user gesture only, never on load.
          Tap when Off to enable, tap when On to disable (one subscription
          when on, none when off). Guarded against double-taps: the state shows "Enabling…" at once
