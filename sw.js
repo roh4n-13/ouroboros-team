@@ -13,7 +13,7 @@
  *     cache-first.
  */
 
-const CACHE = 'ouroboros-app-v2';
+const CACHE = 'ouroboros-app-v3';
 const CORE = [
   './',
   'index.html',
@@ -97,6 +97,43 @@ self.addEventListener('push', (event) => {
     tag: 'teamtask', // collapses repeat notifications into one entry
   });
   event.waitUntil(promise);
+});
+
+/* The VAPID public key (public by design — same value as push.js).
+   Needed to re-subscribe when the browser rotates the endpoint. */
+const VAPID_PUBLIC_KEY = 'BIVVDKPXmanAHe1__oiioRJ2GwqGOcYJdv5PXVaxp3KDkLl4okOi-nza-ZeKB_depUuweSUmQ89EcHWP9B4Z8kg';
+
+function urlBase64ToUint8Array(base64String) {
+  const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+  const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+  const rawData = atob(base64);
+  const outputArray = new Uint8Array(rawData.length);
+  for (let i = 0; i < rawData.length; ++i) {
+    outputArray[i] = rawData.charCodeAt(i);
+  }
+  return outputArray;
+}
+
+self.addEventListener('pushsubscriptionchange', (event) => {
+  // The browser rotated the endpoint: re-subscribe so push keeps
+  // working. The app re-saves the new endpoint on next sign-in
+  // (push.js syncSubscription) or at once if it is open.
+  event.waitUntil(
+    (async () => {
+      try {
+        const sub = await self.registration.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY),
+        });
+        const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+        clients.forEach((client) => {
+          try { client.postMessage({ type: 'pushsubscriptionchange', endpoint: sub.endpoint }); } catch (_e) {}
+        });
+      } catch (_e) {
+        // Re-subscribe failed (e.g. permission revoked) — nothing to do.
+      }
+    })()
+  );
 });
 
 self.addEventListener('notificationclick', (event) => {

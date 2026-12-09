@@ -1827,12 +1827,20 @@
         var ids = adminIds();
         var team = t && t.teamId ? teamsById[t.teamId] : null;
         if (team && team.manager_id && team.manager_id !== currentUser.id && ids.indexOf(team.manager_id) === -1) ids.push(team.manager_id);
+        /* every manager of the team, not just the single linked one */
+        allProfiles.forEach(function(p){
+          if (p.role === "manager" && p.team_id === (t && t.teamId) && p.id !== currentUser.id && ids.indexOf(p.id) === -1) ids.push(p.id);
+        });
         return ids;
       }
       function approverIdsForTeam(teamId){
         var ids = adminIds();
         var team = teamId ? teamsById[teamId] : null;
         if (team && team.manager_id && team.manager_id !== currentUser.id && ids.indexOf(team.manager_id) === -1) ids.push(team.manager_id);
+        /* every manager of the team, not just the single linked one */
+        allProfiles.forEach(function(p){
+          if (p.role === "manager" && p.team_id === teamId && p.id !== currentUser.id && ids.indexOf(p.id) === -1) ids.push(p.id);
+        });
         return ids;
       }
       /* Best-effort notification insert — never blocks the action. */
@@ -2001,7 +2009,7 @@
         rosterProfiles = allProfiles.filter(function(p){ return p.is_active; }).map(function(p){
           var st = attStateByPhone[p.phone];
           var color = p.role === "admin" ? "var(--ink)" : p.color;
-          return { id:p.id, name:p.name, phone:p.phone, teamKey: p.role === "admin" ? "admin" : p.teamKey, teamLabel: p.role === "admin" ? "Admin" : (p.teamName || ""), color:color, initials:initialsOf(p.name), status: st ? st.status : "none", inTime: st ? st.inTime : "", outTime: st ? st.outTime : "", dur: st ? st.dur : "", total: st && st.status === "out" ? st.outBig : "" };
+          return { id:p.id, name:p.name, phone:p.phone, teamKey: p.teamKey, groupKey: p.role === "admin" ? "admin" : p.teamKey, teamLabel: p.role === "admin" ? "Admin" : (p.teamName || ""), color:color, initials:initialsOf(p.name), status: st ? st.status : "none", inTime: st ? st.inTime : "", outTime: st ? st.outTime : "", dur: st ? st.dur : "", total: st && st.status === "out" ? st.outBig : "" };
         });
         leaveRequests = leaveRows.map(function(lv){
           var p = profilesById[lv.user_id] || null;
@@ -2179,6 +2187,12 @@
         await loadAll();
         applyUser();
         syncNotifState();
+        /* heal a rotated push subscription silently on sign-in: if
+           permission is already granted and a subscription exists,
+           re-save it so push keeps working after endpoint rotation */
+        if (window.TeamTaskPush && window.TeamTaskPush.syncSubscription && currentUser && currentUser.id){
+          window.TeamTaskPush.syncSubscription(sb, currentUser.id).catch(function(){});
+        }
         navDirection = "fade";
         navStack = [{ type:"screen", name:"today" }];
         try{ history.replaceState({ tt:"today" }, ""); }catch(e){}
@@ -2197,8 +2211,9 @@
           el.textContent = sub ? "On" : "Off";
         }catch(e){ el.textContent = "Off"; }
       }
-      /* "Enable notifications" (You tab) — user gesture only, never on load.
-         Guarded against double-taps: the state shows "Enabling…" at once
+      /* Notifications toggle (You tab) — user gesture only, never on load.
+         Tap when Off to enable, tap when On to disable (one subscription
+         when on, none when off). Guarded against double-taps: the state shows "Enabling…" at once
          and further taps are ignored while the enable is in flight, so
          one tap can only ever create one subscription. (Repeated taps
          used to create duplicate push_subscriptions rows, and the state
@@ -2208,6 +2223,19 @@
         if (notifBusy) return;
         if (!window.TeamTaskPush){ toast("Notifications aren't ready yet"); return; }
         if (!currentUser || !currentUser.id){ toast("Sign in first"); return; }
+        /* toggle: when already On, this tap turns notifications OFF */
+        var curState = $("#notifState") ? $("#notifState").textContent : "";
+        if (curState === "On"){
+          notifBusy = true;
+          var elOff = $("#notifState"); if (elOff) elOff.textContent = "Turning off…";
+          try{
+            var offRes = await window.TeamTaskPush.disablePush(sb, currentUser.id);
+            syncNotifState();
+            toast(offRes.ok ? "Notifications off" : "Couldn't turn notifications off — try again");
+          } finally { notifBusy = false; }
+          return;
+        }
+        if (curState === "Blocked"){ toast("Notifications are blocked — enable them in browser settings"); return; }
         notifBusy = true;
         var el = $("#notifState"); if (el) el.textContent = "Enabling…";
         try{
@@ -2218,6 +2246,15 @@
           else { syncNotifState(); toast("Couldn't enable notifications — try again"); }
         } finally { notifBusy = false; }
       });
+      /* if the browser rotates the push endpoint while the app is open,
+         re-save it at once instead of waiting for the next sign-in */
+      if ("serviceWorker" in navigator){
+        navigator.serviceWorker.addEventListener("message", function(ev){
+          if (ev.data && ev.data.type === "pushsubscriptionchange" && window.TeamTaskPush && currentUser && currentUser.id){
+            window.TeamTaskPush.syncSubscription(sb, currentUser.id).catch(function(){});
+          }
+        });
+      }
       var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       /* Motion toggle (You tab): ON = the full spring motion system;
          OFF = every animation is instant. Session-only, like dark mode. */
@@ -2228,7 +2265,8 @@
       function esc(s){ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
       var DOWS_FULL = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
       /* Real date (was frozen at a fixed date in the demo). */
-      function realToday(){ var n = new Date(); return { y:n.getFullYear(), m:n.getMonth(), d:n.getDate() }; }
+      /* "Today" in Asia/Kolkata, regardless of device timezone. */
+      function realToday(){ return parseDstr(todayIST()); }
       /* Captions that used to be frozen now read the real date. */
       function setTodayCaptions(){
         var rt = realToday();
@@ -2607,7 +2645,9 @@
           if (res.error) throw res.error;
           await bootUser(res.data.user);
         }catch(err){
-          loginFail("Wrong phone number or password.", true, true);
+          var emsg = (err && err.message) || "";
+          if (/fetch|network|failed to fetch|load failed/i.test(emsg)) loginFail("Couldn't reach the server — check your connection and try again.", true, true);
+          else loginFail("Wrong phone number or password.", true, true);
         }finally{
           btn.disabled = false;
           btn.textContent = "Sign in";
@@ -2849,8 +2889,9 @@
         var id = t.id;
         currentDetailId = id;
         $("#detailTitle").textContent = t.title;
-        var prio = t.chip;
-        var chipKind = (prio === "Urgent" || prio === "2d late") ? "danger" : "neutral";
+        var prio = t.priority;
+        var chipKind = (prio === "Urgent" || t.group === "overdue") ? "danger" : "neutral";
+        var lateChip = t.group === "overdue" ? '<span class="chip danger">' + esc(t.chip) + '</span>' : "";
         var statusChip = t.done ? '<span class="chip success">Done</span>'
           : (t.submission && t.submission.status === "waiting") ? '<span class="chip accent">Waiting for approval</span>'
           : (t.submission && t.submission.status === "rejected") ? '<span class="chip danger">Rejected</span>'
@@ -2859,7 +2900,7 @@
           '<span class="chip neutral">' + esc(t.team) + '</span>' +
           '<span class="chip neutral">' + esc(t.first) + '</span>' +
           '<span class="chip neutral">' + esc(t.due || "No due date") + '</span>' +
-          '<span class="chip ' + chipKind + '">' + esc(prio) + '</span>' + statusChip;
+          '<span class="chip ' + chipKind + '">' + esc(prio) + '</span>' + lateChip + statusChip;
         /* the optional description written in Quick add */
         var descSec = $("#detailDesc");
         if (t.desc){ descSec.style.display = "block"; $("#detailDescText").textContent = t.desc; }
@@ -2897,7 +2938,7 @@
         $("#infoTeam").textContent = t.team;
         $("#infoAssignee").textContent = t.assignee;
         $("#infoDue").textContent = t.due || "No due date";
-        $("#infoPriority").textContent = t.chip;
+        $("#infoPriority").textContent = t.priority;
         var lines = (t.activityBase || []).concat(t.activity || []);
         var actSec = $("#detailActivity");
         if (lines.length){
@@ -3363,7 +3404,9 @@
         function dueKey(t){ return (t.deadline || "9999-12-31") + " " + (t.due_time || "23:59"); }
         return tasks.filter(function(t){ return inScope(t) && !t.done; })
           .sort(function(a, b){
-            var g = (order[a.group] || 2) - (order[b.group] || 2);
+            var ga = order[a.group]; if (ga === undefined) ga = 2;
+            var gb = order[b.group]; if (gb === undefined) gb = 2;
+            var g = ga - gb;
             if (g) return g;
             if (a.group === "today") return (a.due_time || "") < (b.due_time || "") ? -1 : (a.due_time || "") > (b.due_time || "") ? 1 : 0;
             return dueKey(a) < dueKey(b) ? -1 : dueKey(a) > dueKey(b) ? 1 : 0;
@@ -3453,8 +3496,8 @@
         var prevAtt = cuLiveVal(A);
         A.innerHTML =
           '<p class="w-label">Attendance</p>' +
-          '<p class="w-big"><span data-cu="' + st.mins + '" data-fmt="hm">' + (st.status === "out" ? st.outBig : st.big) + '</span></p>' +
-          '<p class="w-sub">' + (st.status === "out" ? "Checked out · " + (st.outTime || "") : "In since " + st.inTime) + '</p>';
+          '<p class="w-big">' + (st.status === "none" ? "Not in" : '<span data-cu="' + st.mins + '" data-fmt="hm">' + (st.status === "out" ? st.outBig : st.big) + '</span>') + '</p>' +
+          '<p class="w-sub">' + (st.status === "none" ? "Tap to check in" : st.status === "out" ? "Checked out · " + (st.outTime || "") : "In since " + st.inTime) + '</p>';
         cuSeed(A, prevAtt, st.mins, "hm");
         A.onclick = function(){ navTo("attendance"); };
         var roster = scopedRoster();
@@ -3991,7 +4034,7 @@
         else if (reason === "denied") hint = "Location access is off, so your position couldn't be checked. Send a request and the Admin will check you in.";
         else hint = "Your location couldn't be read. Send a request and the Admin will check you in.";
         $("#checkinReqHint").textContent = hint;
-        $("#checkinReqNote").value = "I came today but I am not in the selected area";
+        $("#checkinReqNote").value = reason === "denied" ? "I came today but my location access is off" : reason === "outside" ? "I came today but I am not in the selected area" : "I came today but my location couldn't be read";
         checkinReqCtx = { lat: pos && pos.lat ? pos.lat : null, lng: pos && pos.lng ? pos.lng : null, distanceM: distanceM, accuracyM: pos && pos.accuracy ? pos.accuracy : null };
         showPickerWrap(checkinReqWrapSheet);
         pushSheet("checkinreq");
@@ -4094,7 +4137,8 @@
             var row = document.createElement("div");
             row.className = "list-row";
             row.style.cursor = "default";
-            var sub = esc(r.status) + (r.status !== "pending" && r.decidedBy ? " by " + esc(r.decidedBy) : "") + " · " + esc(r.workDate);
+            var statusTxt = r.status === "approved" ? "Approved" : r.status === "rejected" ? "Rejected" : "Pending";
+            var sub = statusTxt + (r.status !== "pending" && r.decidedBy ? " by " + esc(r.decidedBy) : "") + " · " + esc(r.workDate);
             row.innerHTML = '<span class="grow"><span class="row-title" style="display:block;">Check-in request · ' + esc(r.workDate) + '</span>' +
               '<span class="sub" style="display:block;">' + sub + '</span></span>';
             list.appendChild(row);
@@ -4191,7 +4235,7 @@
           return;
         }
         TA_GROUPS.forEach(function(g){
-          var members = roster.filter(function(r){ return r.teamKey === g.key; });
+          var members = roster.filter(function(r){ return (r.groupKey || r.teamKey) === g.key; });
           if (!members.length) return;
           var inCount = members.filter(function(r){ return r.status !== "none"; }).length;
           var label = document.createElement("p");
@@ -4432,6 +4476,7 @@
         afTarget = { name:rec.name, rec:{ inT:rec.inT, attId:rec.id, workDate:rec.workDate, userId:rec.userId } };
         afSel = { h:Math.floor(outMin / 60), min:Math.round((outMin % 60) / 5) * 5 };
         if (afSel.min === 60){ afSel.min = 0; afSel.h = Math.min(afSel.h + 1, 23); }
+        $("#afLine").textContent = rec.name + " · " + dateLabel(rec.workDate);
         afBuildWheels();
         /* Show the sheet FIRST: the picker is display:none until .open,
            so wheelRowH() is 0 and setWheel/afSyncSummary read NaN while
@@ -4666,7 +4711,7 @@
           row.className = "rep-row press";
           row.setAttribute("data-stag", "");
           row.setAttribute("role", "button");
-          row.setAttribute("aria-label", r.name + " — November detail");
+          row.setAttribute("aria-label", r.name + " — " + MONTHS_FULL[realToday().m] + " detail");
           row.innerHTML =
             '<div class="rep-head"><span class="avatar md" style="background:' + r.color + ';">' + r.initials + '</span>' +
             '<span class="grow" style="flex:1; min-width:0;"><span class="row-title" style="display:block;">' + esc(r.name) + '</span>' +
@@ -4869,6 +4914,7 @@
             '</div>';
           card.querySelector('[data-lv="approve"]').addEventListener("click", async function(){
             if (guardTap(this)) return;
+            if (reqDays(r) > leaveLeft(r.name)){ toast("Only " + leaveLeft(r.name) + (leaveLeft(r.name) === 1 ? " day" : " days") + " left for " + r.name); return; }
             try{
               var e1 = (await sb.from("leave_requests").update({ status:"approved", decided_by:currentUser.id, decided_at:new Date().toISOString() }).eq("id", r.id).eq("status", "pending")).error;
               if (e1) throw e1;
@@ -4951,6 +4997,11 @@
           return r.userId === currentUser.id && (r.status === "pending" || r.status === "approved") && r.from <= lvTo && lvFrom <= r.to;
         });
         if (clash){ toast("These dates overlap an existing request"); return; }
+        /* balance: only APPROVED leave counts, so a request bigger
+           than what's left can never be approved into the negative */
+        var reqN = reqDays({ from:lvFrom, to:lvTo });
+        var leftN = leaveLeft(currentUser.name);
+        if (reqN > leftN){ toast("Only " + leftN + (leftN === 1 ? " day" : " days") + " of leave left"); return; }
         try{
           var ins = await sb.from("leave_requests").insert({ user_id:currentUser.id, team_id:currentUser.teamId || null, date_from:lvFrom, date_to:lvTo, type:lvType, reason:reason, status:"pending" }).select("id").single();
           if (ins.error) throw ins.error;
@@ -5002,9 +5053,11 @@
             else if (lcFrom && lcTo && ds > lcFrom && ds < lcTo) cls += " inrange";
             var b = document.createElement("button");
             b.className = cls;
+            if (ds < dstr(rtL.y, rtL.m, rtL.d)){ b.disabled = true; b.style.opacity = ".35"; }
             b.setAttribute("aria-label", day + " " + MONTHS_FULL[lcView.m] + " " + lcView.y);
             b.innerHTML = '<span class="num">' + day + '</span><span class="cdot space"></span>';
             b.addEventListener("click", function(){
+              if (ds < dstr(rtL.y, rtL.m, rtL.d)) return;
               if (!lcFrom || (lcFrom && lcTo)){ lcFrom = ds; lcTo = null; }
               else if (ds >= lcFrom){ lcTo = ds; }
               else { lcTo = lcFrom; lcFrom = ds; }
@@ -5161,7 +5214,8 @@
         var card = $("#insReminderCard");
         if (role === "admin" && reminderTeams.length){
           card.style.display = "";
-          card.querySelector("p").textContent = reminderTeams.join(" and ") + " haven't started yet.";
+          var remTxt = reminderTeams.length > 1 ? reminderTeams.slice(0, -1).join(", ") + " and " + reminderTeams[reminderTeams.length - 1] : reminderTeams[0];
+          card.querySelector("p").textContent = remTxt + " haven't started yet.";
           /* "Reminder sent" derives from today's overdue rows: every
              undone task in these teams was already reminded today. */
           var rb = $("#reminderBtn");
@@ -5208,14 +5262,15 @@
         });
         var max = Math.max.apply(null, counts.concat([1]));
         var days = ["M","T","W","T","F","S","S"];
+        var todayIdx = (new Date().getDay() + 6) % 7; /* Mon=0 … Sun=6 */
         var chart = $("#insChart");
         chart.innerHTML = "";
         counts.forEach(function(c, i){
           var col = document.createElement("div");
           col.className = "col";
-          var cls = i === 4 ? "stick hot" : (c > 0 && c === max ? "stick grey" : "stick");
+          var cls = i === todayIdx ? "stick hot" : (c > 0 && c === max ? "stick grey" : "stick");
           var h = Math.round(c / max * 100);
-          col.innerHTML = '<div class="' + cls + '" style="height:0.375rem;"></div><span class="dow' + (i === 4 ? " today" : "") + '">' + days[i] + '</span>';
+          col.innerHTML = '<div class="' + cls + '" style="height:0.375rem;"></div><span class="dow' + (i === todayIdx ? " today" : "") + '">' + days[i] + '</span>';
           chart.appendChild(col);
           (function(stick, height){
             requestAnimationFrame(function(){ requestAnimationFrame(function(){
@@ -5367,8 +5422,9 @@
           if (guardTap(this)) return;
           if (!t.submission) return;
           try{
-            var e1 = (await sb.from("submissions").update({ decision:"approved", decided_at:new Date().toISOString() }).eq("id", t.submission.id).eq("decision", "pending")).error;
-            if (e1) throw e1;
+            var upd = await sb.from("submissions").update({ decision:"approved", decided_at:new Date().toISOString() }).eq("id", t.submission.id).eq("decision", "pending").select("id");
+            if (upd.error) throw upd.error;
+            if (!upd.data || !upd.data.length){ await loadAll(); toast("Already decided — showing the latest"); return; }
             var e2 = (await sb.from("tasks").update({ status:"completed" }).eq("id", t.id)).error;
             if (e2) throw e2;
             await logActivity(t.id, "approved", "Approved by " + persona().name + " (" + persona().roleLabel + ")");
@@ -5730,7 +5786,7 @@
         var t = taskById(submitTargetId);
         if (!t) return;
         /* the photo is compulsory only when the task requires it */
-        if (t.afterPhotoRequired && (!submitPhotoData || !submitPhotoBlob)) return;
+        if (t.afterPhotoRequired && (!submitPhotoData || !submitPhotoBlob)){ toast("Add an after photo first — this task requires one"); return; }
         var subId = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : ("sub-" + Date.now() + "-" + Math.floor(Math.random() * 1e6));
         var teamRow = teamByName(t.team);
         if (!teamRow){ toast("Couldn't send for approval — try again"); return; }
@@ -5961,7 +6017,12 @@
           sheet.style.transform = "";
         }
         pushSheet("quickadd");
-        /* the photo rule always starts OFF on a fresh sheet */
+        /* a fresh sheet starts blank: no carried-over assignee, due
+           date or priority from the previous task */
+        qa.assignee = "";
+        qa.due = null;
+        qa.dueNone = true;
+        qa.priority = "Normal";
         qa.afterPhotoRequired = false;
         renderQA();
         /* no autofocus: the keyboard opens only when the user taps the field */
@@ -6369,12 +6430,16 @@
             var b = document.createElement("button");
             var cls = "cal-day";
             var rtD = realToday();
+            var ds = dstr(dueView.y, dueView.m, day);
+            var isPast = ds < dstr(rtD.y, rtD.m, rtD.d);
             if (dueView.y === rtD.y && dueView.m === rtD.m && day === rtD.d) cls += " istoday";
+            if (isPast){ b.disabled = true; b.style.opacity = ".35"; }
             if (!dueNoneSel && dueView.y === dueSel.y && dueView.m === dueSel.m && day === dueSel.d) cls += " sel";
             b.className = cls;
             b.setAttribute("aria-label", day + " " + MONTHS_FULL[dueView.m] + " " + dueView.y);
             b.innerHTML = '<span class="num">' + day + '</span>' + (dots[day] ? '<span class="cdot"></span>' : '<span class="cdot space"></span>');
             b.addEventListener("click", function(){
+              if (isPast) return;
               dueSel.y = dueView.y; dueSel.m = dueView.m; dueSel.d = day;
               dueNoneSel = false;
               renderDue();

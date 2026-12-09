@@ -181,6 +181,55 @@ export async function enablePush(sb, profileId) {
  * @param {string} profileId - the signed-in user's profiles.id
  * @returns {Promise<{ok: boolean, reason: string}>}
  */
+/**
+ * Silently re-save the browser's current push subscription, if one
+ * exists and permission is already granted. Never prompts. Called on
+ * sign-in (and when the service worker reports a rotation) so a
+ * rotated endpoint heals itself instead of silently killing push.
+ */
+export async function syncSubscription(sb, profileId) {
+  if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
+    return { ok: false, reason: 'unsupported' };
+  }
+  if (!sb || !profileId) {
+    return { ok: false, reason: 'no_client_or_profile' };
+  }
+  if (typeof Notification === 'undefined' || Notification.permission !== 'granted') {
+    return { ok: false, reason: 'not_granted' };
+  }
+  let registration;
+  try {
+    registration = await navigator.serviceWorker.getRegistration();
+  } catch (err) {
+    return { ok: false, reason: 'sw_error' };
+  }
+  if (!registration) return { ok: false, reason: 'no_registration' };
+  let existing = null;
+  try {
+    existing = await registration.pushManager.getSubscription();
+  } catch (_e) {}
+  if (!existing) return { ok: false, reason: 'no_subscription' };
+  const { p256dh, auth } = subscriptionKeys(existing);
+  if (!p256dh || !auth) return { ok: false, reason: 'no_subscription_keys' };
+  const { error } = await sb
+    .from('push_subscriptions')
+    .upsert(
+      {
+        user_id: profileId,
+        endpoint: existing.endpoint,
+        p256dh,
+        auth,
+        user_agent: navigator.userAgent,
+      },
+      { onConflict: 'user_id,endpoint' },
+    );
+  if (error) {
+    console.error('[push] syncSubscription upsert failed:', error);
+    return { ok: false, reason: 'db_error' };
+  }
+  return { ok: true, reason: 'synced', endpoint: existing.endpoint };
+}
+
 export async function disablePush(sb, profileId) {
   if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
     return { ok: false, reason: 'unsupported' };
