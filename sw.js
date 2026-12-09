@@ -13,7 +13,7 @@
  *     cache-first.
  */
 
-const CACHE = 'ouroboros-app-v3';
+const CACHE = 'ouroboros-app-v4';
 const CORE = [
   './',
   'index.html',

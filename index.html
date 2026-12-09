@@ -1248,7 +1248,7 @@
         </div>
 
         <div id="inboxActionWrap">
-          <p class="section-label">Needs your action</p>
+          <p class="section-label" id="inboxActionLabel">Needs your action</p>
           <div id="approvalList"></div>
           <div id="overdueList"></div>
         </div>
@@ -3690,7 +3690,8 @@
         var prof = allProfiles.filter(function(p){ return p.name === name; })[0];
         var roleTxt = prof ? (prof.role === "admin" ? "Admin" : prof.role === "manager" ? "Manager" : "Member") : "";
         var subParts = [];
-        if (mine.length) subParts.push(mine[0].team);
+        if (prof && prof.teamName) subParts.push(prof.teamName);
+        else if (mine.length) subParts.push(mine[0].team);
         if (roleTxt) subParts.push(roleTxt);
         subParts.push(done.length + "/" + mine.length + " done");
         $("#memberSub").textContent = subParts.join(" · ");
@@ -5508,10 +5509,16 @@
           var ovWrap = $("#overdueList");
           ovWrap.innerHTML = "";
           if (showOv) ov.forEach(function(t){ ovWrap.appendChild(overdueCard(t)); });
-          $("#inboxActionWrap").style.display = ((showAp && pend.length) || (showOv && ov.length)) ? "block" : "none";
-          /* blank tabs read as broken — always show an empty state */
-          if (inboxFilter === "approvals" && !pend.length) list.innerHTML = '<div class="card empty-note">No approvals pending.</div>';
-          if (inboxFilter === "reminders" && !ov.length) ovWrap.innerHTML = '<div class="card empty-note">No reminders.</div>';
+          var hasItems = (showAp && pend.length) || (showOv && ov.length);
+          /* blank tabs read as broken — show an empty state, and keep
+             the wrap visible so the note is not hidden with it */
+          var emptyNote = "", emptyTarget = null;
+          if (inboxFilter === "approvals" && !pend.length){ emptyNote = "No approvals pending."; emptyTarget = list; }
+          if (inboxFilter === "reminders" && !ov.length){ emptyNote = "No reminders."; emptyTarget = ovWrap; }
+          if (emptyTarget) emptyTarget.innerHTML = '<div class="card empty-note">' + emptyNote + '</div>';
+          $("#inboxActionWrap").style.display = (hasItems || emptyTarget) ? "block" : "none";
+          var actLabel = $("#inboxActionLabel");
+          if (actLabel) actLabel.style.display = hasItems ? "" : "none";
         }
         $("#inboxEarlierWrap").style.display = (member || inboxFilter === "all") ? "block" : "none";
         var elist = $("#earlierList");
