@@ -1050,6 +1050,11 @@
             <span class="sub" id="notifState">Off</span>
             <span class="chev"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 5.5L16 12l-6.5 6.5"/></svg></span>
           </button>
+          <button class="nav-row press" id="changePasswordRow">
+            <span class="grow">Change password</span>
+            <span class="sub">Only yours</span>
+            <span class="chev"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 5.5L16 12l-6.5 6.5"/></svg></span>
+          </button>
         </div>
 
         <button class="logout-btn" id="logoutBtn" style="margin-top:1.375rem;">Log out</button>
@@ -1548,6 +1553,24 @@
           <div id="amRoles"></div>
           <button class="btn accent" id="amSubmit" style="margin-top:1rem;">Add member</button>
           <button class="picker-cancel" id="amCancel">Cancel</button>
+        </div>
+      </div>
+
+      <!-- ================= CHANGE PASSWORD SHEET ================= -->
+      <div class="picker-wrap" id="changePwWrap">
+        <div class="picker-backdrop" id="cpBackdrop"></div>
+        <div class="picker" role="dialog" aria-label="Change password">
+          <div class="grabber"></div>
+          <p class="picker-title">Change password</p>
+          <p class="move-hint">Only your own password changes here. You cannot change anyone else's.</p>
+          <label class="login-label" for="cpCurrent" style="margin-top:0.5rem;">Current password</label>
+          <div class="login-field"><input id="cpCurrent" type="password" placeholder="Your current password" autocomplete="current-password" /></div>
+          <label class="login-label" for="cpNew">New password</label>
+          <div class="login-field"><input id="cpNew" type="password" placeholder="Min. 8 characters" autocomplete="new-password" /></div>
+          <label class="login-label" for="cpConfirm">Confirm new password</label>
+          <div class="login-field"><input id="cpConfirm" type="password" placeholder="Type the new password again" autocomplete="new-password" /></div>
+          <button class="btn accent" id="cpSubmit" style="margin-top:1rem;">Change password</button>
+          <button class="picker-cancel" id="cpCancel">Cancel</button>
         </div>
       </div>
 
@@ -6737,6 +6760,54 @@
       $("#addMemberBtn").addEventListener("click", openAddMember);
       $("#amCancel").addEventListener("click", function(){ requestCloseSheet("addmember", closeAddMember); });
       $("#amBackdrop").addEventListener("click", function(){ requestCloseSheet("addmember", closeAddMember); });
+
+      /* ---------------- change password (own account only) ----------------
+         You > Change password. Supabase updateUser() acts on the signed-in
+         session, so it can never change another account's password. The
+         current password is verified first by signing in on the throwaway
+         client, so the main session is never disturbed. */
+      function openChangePassword(){
+        $("#cpCurrent").value = "";
+        $("#cpNew").value = "";
+        $("#cpConfirm").value = "";
+        showPickerWrap(changePwWrap);
+        pushSheet("changepassword");
+      }
+      function closeChangePassword(){ hidePickerWrap(changePwWrap); }
+      attachSheetDrag(changePwWrap, function(){ requestCloseSheet("changepassword", closeChangePassword); });
+      $("#changePasswordRow").addEventListener("click", openChangePassword);
+      $("#cpCancel").addEventListener("click", function(){ requestCloseSheet("changepassword", closeChangePassword); });
+      $("#cpBackdrop").addEventListener("click", function(){ requestCloseSheet("changepassword", closeChangePassword); });
+      $("#cpSubmit").addEventListener("click", async function(){
+        var btn = this;
+        if (btn._busy) return;
+        var cur = $("#cpCurrent").value;
+        var nw = $("#cpNew").value;
+        var cf = $("#cpConfirm").value;
+        if (!cur){ toast("Enter your current password"); return; }
+        if (!nw || nw.length < 8){ toast("New password must be at least 8 characters"); return; }
+        if (nw !== cf){ toast("New passwords do not match"); return; }
+        if (nw === cur){ toast("New password must be different"); return; }
+        btn._busy = true;
+        btn.disabled = true;
+        btn.textContent = "Changing…";
+        try{
+          var email = phoneToEmail(currentUser.phone || "");
+          var check = await signUpSb.auth.signInWithPassword({ email: email, password: cur });
+          if (check.error) throw new Error("wrong-current");
+          var upd = await sb.auth.updateUser({ password: nw });
+          if (upd.error) throw upd.error;
+          requestCloseSheet("changepassword", closeChangePassword);
+          toast("Password changed");
+        }catch(e){
+          if (e && e.message === "wrong-current") toast("Current password is wrong");
+          else toast("Couldn't change the password — try again");
+        }finally{
+          btn._busy = false;
+          btn.disabled = false;
+          btn.textContent = "Change password";
+        }
+      });
       $("#amSubmit").addEventListener("click", async function(){
         if (guardTap(this)) return;
         var name = $("#amName").value.trim();

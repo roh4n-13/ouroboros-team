@@ -1,0 +1,9 @@
+# Files that must not be served from the live app's own domain.
+# They stay in the repo (and in this workspace) for reference, but Vercel
+# must not deploy them: admin scripts, setup docs, and deploy internals.
+add-admin.js
+ADD_REAL_USERS.md
+SHEET_LIVE_SYNC.md
+README.md
+supabase
+.github
