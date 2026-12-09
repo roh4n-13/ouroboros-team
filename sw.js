@@ -13,10 +13,11 @@
  *     cache-first.
  */
 
-const CACHE = 'ouroboros-app-v1';
+const CACHE = 'ouroboros-app-v2';
 const CORE = [
   './',
   'index.html',
+  'push.js',
   'manifest.webmanifest',
   'icon-192.png',
   'icon-512.png',
