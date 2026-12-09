@@ -971,6 +971,7 @@
 
         <button class="btn grey" id="startTaskBtn" style="display:none; margin-top:1.625rem;">Start task</button>
         <button class="btn accent" id="reqApprovalBtn" style="margin-top:1.625rem;">Request approval</button>
+        <button class="btn danger" id="deleteTaskBtn" style="display:none; margin-top:0.75rem;">Delete task</button>
       </section>
 
       <!-- ================= TEAM ================= -->
@@ -2993,9 +2994,46 @@
         var dsw = $("#detailPhotoReqSwitch");
         dsw.classList.toggle("on", !!t.afterPhotoRequired);
         dsw.setAttribute("aria-checked", t.afterPhotoRequired ? "true" : "false");
+        /* delete: Admin only — two-tap confirm, no accidental deletes */
+        var delBtn = $("#deleteTaskBtn");
+        delBtn.style.display = role === "admin" ? "" : "none";
+        delBtn.dataset.armed = "";
+        delBtn.disabled = false;
+        delBtn.textContent = "Delete task";
         setSubmitPhotoUI();
       }
       $("#detailBack").addEventListener("click", function(){ goBack("tasks"); });
+      /* Delete task: Admin only, two-tap confirm. Removes the task
+         and its linked rows (submissions, checklist items, activity,
+         notifications, snoozes) plus its stored proof photos. */
+      $("#deleteTaskBtn").addEventListener("click", async function(){
+        var t = taskById(currentDetailId);
+        if (!t || role !== "admin") return;
+        if (this.dataset.armed !== "yes"){
+          this.dataset.armed = "yes";
+          this.textContent = "Tap again to delete";
+          var self = this;
+          setTimeout(function(){ if (self.dataset.armed === "yes"){ self.dataset.armed = ""; self.textContent = "Delete task"; } }, 4000);
+          return;
+        }
+        this.disabled = true;
+        try{
+          var subRows = rowsOf(await sb.from("submissions").select("photo_paths").eq("task_id", t.id));
+          var paths = [];
+          subRows.forEach(function(s){ (s.photo_paths || []).forEach(function(p){ if (p) paths.push(p); }); });
+          if (paths.length){ try{ await sb.storage.from("proofs").remove(paths); }catch(_e){} }
+          await sb.from("task_checklist_items").delete().eq("task_id", t.id);
+          await sb.from("submissions").delete().eq("task_id", t.id);
+          await sb.from("activity_log").delete().eq("task_id", t.id);
+          await sb.from("notifications").delete().eq("task_id", t.id);
+          await sb.from("task_snoozes").delete().eq("task_id", t.id);
+          var err = (await sb.from("tasks").delete().eq("id", t.id)).error;
+          if (err) throw err;
+          await loadAll();
+          goBack("tasks");
+          toast("Task deleted");
+        }catch(e){ toast("Couldn't delete the task — try again"); this.disabled = false; this.dataset.armed = ""; this.textContent = "Delete task"; }
+      });
       $("#startTaskBtn").addEventListener("click", async function(){
         if (guardTap(this)) return;
         var t = taskById(currentDetailId);
