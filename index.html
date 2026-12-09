@@ -644,7 +644,7 @@
       /* ---------- Boot splash (covers the login screen until the saved session is checked) ---------- */
       #bootSplash{ position:fixed; inset:0; z-index:999; background:#1C1C1E; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1rem; }
       #bootSplash.hide{ display:none; }
-      .boot-spinner{ width:1.75rem; height:1.75rem; border-radius:50%; border:0.1875rem solid rgba(255,255,255,.18); border-top-color:#fff; animation:bootSpin .8s linear infinite; }
+      .boot-logo{ width:5rem; height:5rem; border-radius:1.25rem; animation:bootSpin 1.6s linear infinite; }
       @keyframes bootSpin{ to{ transform:rotate(360deg); } }
       .boot-text{ font-size:0.875rem; font-weight:500; color:var(--sec); }
 
@@ -768,10 +768,7 @@
   </head>
   <body class="dark">
     <div id="bootSplash" role="status" aria-label="Loading">
-      <div class="login-logo">
-        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12.5l5 5 10-11"/></svg>
-      </div>
-      <div class="boot-spinner" aria-hidden="true"></div>
+      <img class="boot-logo" src="icon-192.png" alt="Ouroboros" />
       <div class="boot-text">Loading…</div>
     </div>
     <div class="phone" id="phone">
