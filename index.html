@@ -371,6 +371,11 @@
       .picker-wrap.open .picker-backdrop{ animation:fadeIn .3s var(--ease); }
       .picker{
         position:absolute; left:0; right:0; bottom:0;
+        max-height:calc(100vh - 1rem);
+        max-height:calc(100dvh - 1rem);
+        overflow-y:auto;
+        overscroll-behavior:contain;
+        -webkit-overflow-scrolling:touch;
         background:#fff; border-radius:1.75rem 1.75rem 0 0; padding:0.625rem 1.25rem calc(1rem + env(safe-area-inset-bottom));
         box-shadow:0 -0.75rem 2.75rem rgba(0,0,0,.18);
       }
