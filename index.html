@@ -645,7 +645,7 @@
       #bootSplash{ position:fixed; inset:0; z-index:999; background:#1C1C1E; display:flex; align-items:center; justify-content:center; }
       #bootSplash.hide{ display:none; }
       .boot-inner{ display:flex; flex-direction:column; align-items:center; gap:1rem; animation:bootFade .7s ease both; }
-      .boot-logo{ width:5.5rem; height:5.5rem; border-radius:1.5rem; box-shadow:0 0 2.5rem rgba(212,160,36,.28), 0 0.5rem 1.5rem rgba(0,0,0,.45); animation:bootSpin 2.4s linear infinite; }
+      .boot-logo{ width:5.5rem; height:5.5rem; filter:drop-shadow(0 0 1.25rem rgba(212,160,36,.35)); animation:bootSpin 2.4s linear infinite; }
       @keyframes bootSpin{ to{ transform:rotate(360deg); } }
       .boot-titles{ display:flex; flex-direction:column; align-items:center; gap:.375rem; }
       .boot-wordmark{ font-size:1.375rem; font-weight:800; letter-spacing:.38em; text-indent:.38em; color:#fff; }
@@ -776,7 +776,7 @@
   <body class="dark">
     <div id="bootSplash" role="status" aria-label="Loading">
       <div class="boot-inner">
-        <img class="boot-logo" src="icon-192.png" alt="Ouroboros" />
+        <img class="boot-logo" src="logo-transparent.png" alt="Ouroboros" />
         <div class="boot-titles">
           <div class="boot-wordmark">OUROBOROS</div>
           <div class="boot-sub">Ouroboros Art Hub</div>
