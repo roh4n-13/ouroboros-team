@@ -9,13 +9,15 @@
 // Auth: the Database Webhook cannot send a user JWT, so this function
 // runs with verify_jwt = false (see config.toml) and authenticates
 // the webhook with a shared-secret header instead: the request must
-// carry `x-webhook-secret` equal to the WEBHOOK_SECRET env var —
-// the SAME secret send-push already uses. If WEBHOOK_SECRET is
+// carry `x-webhook-secret` equal to the SHEET_WEBHOOK_SECRET env var —
+// its OWN secret, generated fresh at setup (NOT the send-push
+// WEBHOOK_SECRET — that value was never recorded, and reusing it would
+// risk breaking push). If SHEET_WEBHOOK_SECRET is
 // unset, every request is rejected.
 //
 // Env vars (set with `supabase secrets set ...`, never hard-coded):
-//   WEBHOOK_SECRET            - shared secret, must match the webhook
-//                               header (same value as send-push uses)
+//   SHEET_WEBHOOK_SECRET      - shared secret, must match the webhook
+//                               header (fresh value, set at setup)
 //   SUPABASE_URL              - project URL (PostgREST lookups)
 //   SUPABASE_SERVICE_ROLE_KEY - service_role key (bypasses RLS to read
 //                               attendance/profiles/teams)
@@ -270,9 +272,9 @@ export async function handler(req: Request): Promise<Response> {
   }
 
   // --- Auth: shared-secret header. Unset secret = reject everything. ---
-  const webhookSecret = env("WEBHOOK_SECRET");
+  const webhookSecret = env("SHEET_WEBHOOK_SECRET");
   if (!webhookSecret) {
-    console.error("[sync-sheet] WEBHOOK_SECRET is not set; refusing webhook");
+    console.error("[sync-sheet] SHEET_WEBHOOK_SECRET is not set; refusing webhook");
     return json(500, { error: "webhook_secret_not_configured" });
   }
   if (req.headers.get("x-webhook-secret") !== webhookSecret) {
