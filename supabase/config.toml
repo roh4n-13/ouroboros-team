@@ -1,0 +1,29 @@
+# Supabase project config — TeamTask (live premium app).
+#
+# Created as prep alongside the send-push Edge Function. When the
+# project is linked (`supabase link`) / initialised, keep this file:
+# it carries the per-function setting below. If `supabase init`
+# generates a fuller config.toml, merge this section into it instead
+# of overwriting it.
+
+[functions.send-push]
+# The Database Webhook on public.notifications INSERT cannot send a
+# user JWT, so the platform JWT check must be off for this function
+# only. Auth is the shared-secret header `x-webhook-secret`, checked
+# inside the function (env WEBHOOK_SECRET).
+verify_jwt = false
+
+[functions.due-reminders]
+# The GitHub Actions caller cannot send a user JWT, so the platform
+# JWT check must be off for this function only. Auth is the
+# shared-secret header `x-webhook-secret`, checked inside the function
+# (env WEBHOOK_SECRET).
+verify_jwt = false
+
+[functions.sync-sheet]
+# The Database Webhook on public.attendance INSERT/UPDATE cannot send
+# a user JWT, so the platform JWT check must be off for this function
+# only. Auth is the shared-secret header `x-webhook-secret`, checked
+# inside the function (env WEBHOOK_SECRET — the same secret
+# send-push uses).
+verify_jwt = false
