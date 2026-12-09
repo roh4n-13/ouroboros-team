@@ -186,8 +186,25 @@ function fmtHM(totalMinutes: number): string {
 }
 
 function dateKey(value: unknown): string {
+  // Sheets date serials: before the RAW fix, USER_ENTERED turned
+  // "2026-12-09" into the serial 46365 (and "17:45" into 0.73958).
+  // A stored serial — a plain number, or its string form — is days
+  // since 1899-12-30 (Sheets/Excel epoch). Convert it back to
+  // yyyy-MM-dd so old rows still match for updates instead of
+  // appending a duplicate row.
+  const serialToDate = (n: number): string | null => {
+    if (!isFinite(n) || n < 20000 || n >= 80000) return null;
+    const d = new Date(Date.UTC(1899, 11, 30) + Math.floor(n) * 86400000);
+    return d.toISOString().slice(0, 10);
+  };
+  if (typeof value === "number") {
+    return serialToDate(value) ?? String(value);
+  }
   const s = String(value ?? "").trim();
   if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+  if (/^\d+(\.\d+)?$/.test(s)) {
+    return serialToDate(Number(s)) ?? s;
+  }
   const d = new Date(s);
   if (!isNaN(d.getTime())) return d.toISOString().slice(0, 10);
   return s;
@@ -228,7 +245,7 @@ async function sheetsUpdate(
 ): Promise<void> {
   const url =
     `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(sheetId)}` +
-    `/values/${encodeURIComponent(range)}?valueInputOption=USER_ENTERED`;
+    `/values/${encodeURIComponent(range)}?valueInputOption=RAW`;
   const res = await fetch(url, {
     method: "PUT",
     headers: {
@@ -249,7 +266,7 @@ async function sheetsAppend(
 ): Promise<void> {
   const url =
     `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(sheetId)}` +
-    `/values/A:F:append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS`;
+    `/values/A:F:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`;
   const res = await fetch(url, {
     method: "POST",
     headers: {
@@ -368,8 +385,11 @@ export async function handler(req: Request): Promise<Response> {
       }
     }
     if (foundRow > 0) {
-      await sheetsUpdate(sheetId, token, `D${foundRow}:F${foundRow}`, [
-        [row.checkIn, row.checkOut, row.total],
+      // Rewrite the WHOLE row (A:F), not just D:F: rows written
+      // before the RAW fix hold serials (46365 / 0.73958) in A and D,
+      // and rewriting them here restores the readable strings.
+      await sheetsUpdate(sheetId, token, `A${foundRow}:F${foundRow}`, [
+        [row.date, row.name, row.team, row.checkIn, row.checkOut, row.total],
       ]);
       return json(200, { result: "updated", row: foundRow, date: row.date, name: row.name });
     }
