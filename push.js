@@ -101,6 +101,36 @@ export async function enablePush(sb, profileId) {
     }
   }
 
+  // Idempotency: if this browser already has a subscription, reuse it
+  // instead of creating another one. Repeated taps used to create
+  // duplicate push_subscriptions rows for the same user in one burst.
+  let existing = null;
+  try {
+    existing = await registration.pushManager.getSubscription();
+  } catch (_e) {}
+  if (existing) {
+    const keys0 = subscriptionKeys(existing);
+    if (keys0.p256dh && keys0.auth) {
+      const { error: upErr } = await sb
+        .from('push_subscriptions')
+        .upsert(
+          {
+            user_id: profileId,
+            endpoint: existing.endpoint,
+            p256dh: keys0.p256dh,
+            auth: keys0.auth,
+            user_agent: navigator.userAgent,
+          },
+          { onConflict: 'user_id,endpoint' },
+        );
+      if (upErr) {
+        console.error('[push] push_subscriptions upsert failed:', upErr);
+        return { ok: false, reason: 'db_error' };
+      }
+      return { ok: true, reason: 'enabled', endpoint: existing.endpoint };
+    }
+  }
+
   let subscription;
   try {
     subscription = await registration.pushManager.subscribe({
