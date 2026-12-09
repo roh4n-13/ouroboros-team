@@ -2852,6 +2852,7 @@
       });
       $("#searchInput").addEventListener("input", function(e){
         taskQuery = e.target.value.trim().toLowerCase();
+        syncTaskFilters();
         renderTasks();
       });
       /* ---------------- Tasks: filter chips ----------------
@@ -2860,7 +2861,7 @@
          it (their scope is already one team / self). Clear resets
          the filters and the search box (never the segment). */
       function taskFiltersActive(){
-        return !!(filterTeam || filterPriority || filterOverdue || filterToday || filterStatus);
+        return !!(filterTeam || filterPriority || filterOverdue || filterToday || filterStatus || taskQuery);
       }
       function syncTaskFilters(){
         if (role !== "admin") filterTeam = "";
