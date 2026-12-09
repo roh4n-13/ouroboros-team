@@ -1121,6 +1121,24 @@
             <button class="fix-btn" id="fixBtn">Request fix</button>
           </div>
         </div>
+
+        <div id="checkinReqWrap" style="display:none;">
+          <p class="section-label">Check-in requests</p>
+          <div id="checkinReqList"></div>
+        </div>
+
+        <div id="geofenceWrap" style="display:none;">
+          <p class="section-label">Check-in area (Admin)</p>
+          <div class="card">
+            <p class="row-title" id="geoTitle">Ouroboros Art Hub</p>
+            <p class="sub" id="geoSub"></p>
+            <div style="display:flex; gap:0.5rem; margin-top:0.75rem; align-items:center;">
+              <div class="login-field" style="flex:1; margin-top:0;"><input id="geoRadius" type="tel" inputmode="numeric" placeholder="250" autocomplete="off" /></div>
+              <span class="sub">metres</span>
+              <button class="btn accent" id="geoSave" style="margin-top:0;">Save</button>
+            </div>
+          </div>
+        </div>
         </div>
 
         <div id="attHistoryPane" style="display:none;"></div>
@@ -1630,6 +1648,20 @@
         </div>
       </div>
 
+      <!-- ================= CHECK-IN REQUEST SHEET ================= -->
+      <div class="picker-wrap" id="checkinReqWrapSheet">
+        <div class="picker-backdrop" id="checkinReqBackdrop"></div>
+        <div class="picker" role="dialog" aria-label="Request check-in">
+          <div class="grabber"></div>
+          <p class="picker-title">Request check-in</p>
+          <p class="move-hint" id="checkinReqHint"></p>
+          <p class="due-sec-label">Note to Admin</p>
+          <div class="login-field"><input id="checkinReqNote" type="text" placeholder="I came today but I am not in the selected area" autocomplete="off" /></div>
+          <button class="btn accent" id="checkinReqSubmit" style="margin-top:1rem;">Send request to Admin</button>
+          <button class="picker-cancel" id="checkinReqCancel">Cancel</button>
+        </div>
+      </div>
+
       <!-- ================= LEAVE CALENDAR (same custom calendar as the Due picker) ================= -->
       <div class="picker-wrap" id="leaveCalWrap">
         <div class="picker-backdrop" id="lcBackdrop"></div>
@@ -1762,23 +1794,31 @@
       var notificationsList = [], unreadCount = 0, feedItems = [];
       var mySnoozes = {}, nudgedMap = {}, remindedTaskIds = {};
       var fixReqByAtt = {}, attHistRows = [];
+      var checkinRequests = [];
+      var centreSettings = null;
+      /* Geofence fallback (used until centre_settings loads, or if
+         the row is missing): street-level geocode of Iskcon Cross
+         Road, Ahmedabad — APPROXIMATE. Radius 250 m (Rohan, 9 Dec
+         2026). Confirm the pin on site and update the DB row. */
+      var CENTRE_DEFAULT = { lat: 23.0275, lng: 72.50778, radiusM: 250 };
+      function centreGeo(){ return centreSettings || CENTRE_DEFAULT; }
       var photoUrlCache = {};
       var subsByTask = {}, checklistByTask = {}, activityByTask = {};
       var rtChannel = null, rtTimer = null, loadSeq = 0;
       function teamByName(name){ var f = null; allTeams.forEach(function(t){ if (t.name === name) f = t; }); return f; }
-      function adminProfile(){ var f = null; allProfiles.forEach(function(p){ if (p.role === "admin") f = p; }); return f; }
+      /* All admins (there can be more than one now — Rohan + Rahul
+         Sir). Approvals and notifications go to EVERY admin, not
+         just the first one found. */
+      function adminProfiles(){ var out = []; allProfiles.forEach(function(p){ if (p.role === "admin") out.push(p); }); return out; }
+      function adminIds(){ var ids = []; adminProfiles().forEach(function(a){ if (a.id !== currentUser.id) ids.push(a.id); }); return ids; }
       function approverIdsFor(t){
-        var ids = [];
-        var adm = adminProfile();
-        if (adm && adm.id !== currentUser.id) ids.push(adm.id);
+        var ids = adminIds();
         var team = t && t.teamId ? teamsById[t.teamId] : null;
         if (team && team.manager_id && team.manager_id !== currentUser.id && ids.indexOf(team.manager_id) === -1) ids.push(team.manager_id);
         return ids;
       }
       function approverIdsForTeam(teamId){
-        var ids = [];
-        var adm = adminProfile();
-        if (adm && adm.id !== currentUser.id) ids.push(adm.id);
+        var ids = adminIds();
         var team = teamId ? teamsById[teamId] : null;
         if (team && team.manager_id && team.manager_id !== currentUser.id && ids.indexOf(team.manager_id) === -1) ids.push(team.manager_id);
         return ids;
@@ -1794,6 +1834,7 @@
             if (extra && extra.task_id) r.task_id = extra.task_id;
             if (extra && extra.leave_request_id) r.leave_request_id = extra.leave_request_id;
             if (extra && extra.fix_request_id) r.fix_request_id = extra.fix_request_id;
+            if (extra && extra.checkin_request_id) r.checkin_request_id = extra.checkin_request_id;
             rows.push(r);
           });
           if (rows.length) await sb.from("notifications").insert(rows);
@@ -1885,9 +1926,11 @@
           sb.from("activity_log").select("id,task_id,actor_id,action,detail,created_at").order("created_at", { ascending:false }).limit(1000),
           sb.from("attendance").select("id,user_id,organisation_id,team_id,work_date,check_in_at,check_out_at").order("work_date", { ascending:false }).limit(2000),
           sb.from("leave_requests").select("id,user_id,team_id,date_from,date_to,type,reason,status,decided_by,reject_reason,decided_at,created_at").order("created_at", { ascending:false }),
-          sb.from("notifications").select("id,user_id,kind,task_id,leave_request_id,fix_request_id,message,is_read,created_at").eq("user_id", currentUser.id).order("created_at", { ascending:false }).limit(100),
+          sb.from("notifications").select("id,user_id,kind,task_id,leave_request_id,fix_request_id,checkin_request_id,message,is_read,created_at").eq("user_id", currentUser.id).order("created_at", { ascending:false }).limit(100),
           sb.from("task_snoozes").select("id,user_id,task_id,snoozed_until,created_at"),
-          sb.from("attendance_fix_requests").select("id,attendance_id,requested_by,status,resolved_by,resolved_at,created_at").order("created_at", { ascending:false })
+          sb.from("attendance_fix_requests").select("id,attendance_id,requested_by,status,resolved_by,resolved_at,created_at").order("created_at", { ascending:false }),
+          sb.from("checkin_requests").select("id,user_id,team_id,work_date,status,note,latitude,longitude,distance_m,accuracy_m,requested_at,decided_by,decided_at,created_at").order("created_at", { ascending:false }),
+          sb.from("centre_settings").select("id,name,address,lat,lng,radius_m").limit(1)
         ]);
         if (seq !== loadSeq) return;
         var teamRows = rowsOf(res[0]), profRows = rowsOf(res[1]);
@@ -1895,6 +1938,7 @@
         var checkRows = rowsOf(res[4]), actRows = rowsOf(res[5]);
         var attRows = rowsOf(res[6]), leaveRows = rowsOf(res[7]);
         var notifRows = rowsOf(res[8]), snoozeRows = rowsOf(res[9]), fixRows = rowsOf(res[10]);
+        var checkinRows = rowsOf(res[11]), centreRows = rowsOf(res[12]);
         allTeams = teamRows;
         teamsById = {};
         teamRows.forEach(function(tm){ teamsById[tm.id] = tm; });
@@ -1963,6 +2007,16 @@
         snoozeRows.forEach(function(s){ mySnoozes[s.task_id] = s.snoozed_until; });
         fixReqByAtt = {};
         fixRows.forEach(function(f){ if (!fixReqByAtt[f.attendance_id] || f.status === "pending") fixReqByAtt[f.attendance_id] = f; });
+        checkinRequests = checkinRows.map(function(cr){
+          var p = profilesById[cr.user_id] || null;
+          var d = cr.decided_by ? profilesById[cr.decided_by] : null;
+          return { id:cr.id, userId:cr.user_id, name: p ? p.name : "", phone: p ? p.phone : "", team: p ? (p.teamName || "Admin") : "", teamKey: p ? p.teamKey : null, teamId:cr.team_id, workDate:cr.work_date, status:cr.status, note:cr.note || "", lat:cr.latitude, lng:cr.longitude, distanceM:cr.distance_m, accuracyM:cr.accuracy_m, requestedAt:cr.requested_at, decidedBy: d ? d.name : "", decidedAt:cr.decided_at };
+        });
+        centreSettings = null;
+        if (centreRows.length){
+          var cs = centreRows[0];
+          centreSettings = { lat:cs.lat, lng:cs.lng, radiusM:cs.radius_m, address:cs.address || "", name:cs.name || "Ouroboros Art Hub" };
+        }
         /* Admin-only: recent nudge / overdue rows drive the "Nudge sent"
            and reminder button states. Managers cannot read other users'
            notification rows under RLS, so a manager's nudge state is
@@ -1994,6 +2048,8 @@
         renderAttendance();
         renderTodayAttendance();
         renderAttHistory();
+        renderCheckinRequests();
+        renderGeofenceAdmin();
         renderLeave();
         renderReport();
         renderInbox();
@@ -2017,7 +2073,7 @@
         if (!sb) return;
         if (rtChannel){ try{ sb.removeChannel(rtChannel); }catch(e){} rtChannel = null; }
         var ch = sb.channel("teamtask-live");
-        ["tasks", "submissions", "attendance", "notifications", "profiles", "teams", "task_checklist_items", "leave_requests", "attendance_fix_requests", "activity_log", "task_snoozes"].forEach(function(tbl){
+        ["tasks", "submissions", "attendance", "notifications", "profiles", "teams", "task_checklist_items", "leave_requests", "attendance_fix_requests", "activity_log", "task_snoozes", "checkin_requests", "centre_settings"].forEach(function(tbl){
           ch.on("postgres_changes", { event:"*", schema:"public", table:tbl }, function(){ scheduleReload(); });
         });
         ch.subscribe();
@@ -2079,7 +2135,7 @@
         }catch(e){ var d = new Date(ts); return d.getHours() * 60 + d.getMinutes(); }
       }
       function kindLabel(kind){
-        var map = { assigned:"Task assigned", submitted:"Approval requested", approved:"Approved", rejected:"Rejected", nudge:"Nudge", overdue:"Reminder", leave_requested:"Leave requested", leave_approved:"Leave approved", leave_rejected:"Leave rejected", fix_requested:"Fix requested", fix_resolved:"Fix resolved", deadline:"Due date", due_reminder:"Due soon" };
+        var map = { assigned:"Task assigned", submitted:"Approval requested", approved:"Approved", rejected:"Rejected", nudge:"Nudge", overdue:"Reminder", leave_requested:"Leave requested", leave_approved:"Leave approved", leave_rejected:"Leave rejected", fix_requested:"Fix requested", fix_resolved:"Fix resolved", deadline:"Due date", due_reminder:"Due soon", checkin_requested:"Check-in requested", checkin_approved:"Check-in approved", checkin_rejected:"Check-in rejected" };
         return map[kind] || "";
       }
       function buildAcct(prof, team){
@@ -3774,6 +3830,41 @@
         renderTodayAttendance();
         renderAttHistory();
       }
+      /* Geofence: distance in metres (haversine). The centre pin +
+         radius come from centre_settings (DB) with a hardcoded
+         fallback (CENTRE_DEFAULT) until that row loads. */
+      function distM(lat1, lon1, lat2, lon2){
+        var R = 6371000, toRad = Math.PI / 180;
+        var dLat = (lat2 - lat1) * toRad, dLon = (lon2 - lon1) * toRad;
+        var a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+          Math.cos(lat1 * toRad) * Math.cos(lat2 * toRad) *
+          Math.sin(dLon / 2) * Math.sin(dLon / 2);
+        return Math.round(2 * R * Math.asin(Math.sqrt(a)));
+      }
+      function getPosition(){
+        return new Promise(function(resolve){
+          if (!navigator.geolocation){ resolve({ error:"unsupported" }); return; }
+          var done = false;
+          var timer = setTimeout(function(){ if (!done){ done = true; resolve({ error:"timeout" }); } }, 10000);
+          navigator.geolocation.getCurrentPosition(function(pos){
+            if (done) return; done = true; clearTimeout(timer);
+            resolve({ lat:pos.coords.latitude, lng:pos.coords.longitude, accuracy: Math.round(pos.coords.accuracy || 0) });
+          }, function(err){
+            if (done) return; done = true; clearTimeout(timer);
+            resolve({ error: (err && err.code === 1) ? "denied" : "unavailable" });
+          }, { enableHighAccuracy:true, timeout:9000, maximumAge:60000 });
+        });
+      }
+      async function doSelfCheckIn(){
+        var today = todayIST();
+        var ins = await sb.from("attendance").insert({ user_id:currentUser.id, organisation_id:ORG_ID, team_id:currentUser.teamId || null, work_date:today, check_in_at:new Date().toISOString() }).select("id").single();
+        if (ins.error){
+          if (ins.error.code === "23505"){ await loadAll(); return; }
+          throw ins.error;
+        }
+        await loadAll();
+        toast("Checked in at " + fmtTimeIST(new Date().toISOString()));
+      }
       $("#checkoutBtn").addEventListener("click", async function(){
         if (guardTap(this)) return;
         var st = attState();
@@ -3781,13 +3872,20 @@
         var today = todayIST();
         try{
           if (st.status === "none"){
-            var ins = await sb.from("attendance").insert({ user_id:currentUser.id, organisation_id:ORG_ID, team_id:currentUser.teamId || null, work_date:today, check_in_at:new Date().toISOString() }).select("id").single();
-            if (ins.error){
-              if (ins.error.code === "23505"){ await loadAll(); return; }
-              throw ins.error;
+            /* Geofenced check-in: inside the centre area → check in
+               directly. Outside (or location unreadable) → request
+               flow; the Admin approves it. Admins and Managers
+               checking others in from Who's Here bypass this (their
+               check_in_for RPC is the override path). */
+            var geo = centreGeo();
+            var pos = await getPosition();
+            if (!pos.error){
+              var d = distM(pos.lat, pos.lng, geo.lat, geo.lng);
+              if (d <= geo.radiusM){ await doSelfCheckIn(); return; }
+              openCheckinReq("outside", d, pos);
+            } else {
+              openCheckinReq(pos.error, null, pos);
             }
-            await loadAll();
-            toast("Checked in at " + fmtTimeIST(new Date().toISOString()));
           } else {
             var upd = await sb.from("attendance").update({ check_out_at:new Date().toISOString() }).eq("user_id", currentUser.id).eq("work_date", today).is("check_out_at", null);
             if (upd.error) throw upd.error;
@@ -3810,6 +3908,166 @@
           if (e && e.code === "23505") toast("A fix is already requested for that day");
           else toast("Couldn't request the fix — try again");
         }
+      });
+
+      /* ---------------- Check-in request sheet ----------------
+         Opened when self check-in is outside the geofence (or the
+         location could not be read). The member sends a request to
+         the Admins; approval creates the attendance row. */
+      var checkinReqCtx = null;
+      var checkinReqWrapSheet = $("#checkinReqWrapSheet");
+      function openCheckinReq(reason, distanceM, pos){
+        /* One pending request per day: if one is already waiting,
+           say so instead of opening a second sheet. */
+        var today = todayIST();
+        var existing = null;
+        checkinRequests.forEach(function(r){ if (r.userId === currentUser.id && r.workDate === today && r.status === "pending") existing = r; });
+        if (existing){ toast("Request already sent — waiting for Admin"); return; }
+        var geo = centreGeo();
+        var hint;
+        if (reason === "outside") hint = "You're " + distanceM + " m from the centre (area: " + geo.radiusM + " m). Send a request and the Admin will check you in.";
+        else if (reason === "denied") hint = "Location access is off, so your position couldn't be checked. Send a request and the Admin will check you in.";
+        else hint = "Your location couldn't be read. Send a request and the Admin will check you in.";
+        $("#checkinReqHint").textContent = hint;
+        $("#checkinReqNote").value = "I came today but I am not in the selected area";
+        checkinReqCtx = { lat: pos && pos.lat ? pos.lat : null, lng: pos && pos.lng ? pos.lng : null, distanceM: distanceM, accuracyM: pos && pos.accuracy ? pos.accuracy : null };
+        showPickerWrap(checkinReqWrapSheet);
+        pushSheet("checkinreq");
+      }
+      function closeCheckinReq(){ hidePickerWrap(checkinReqWrapSheet); }
+      attachSheetDrag(checkinReqWrapSheet, function(){ requestCloseSheet("checkinreq", closeCheckinReq); });
+      $("#checkinReqCancel").addEventListener("click", function(){ requestCloseSheet("checkinreq", closeCheckinReq); });
+      $("#checkinReqBackdrop").addEventListener("click", function(){ requestCloseSheet("checkinreq", closeCheckinReq); });
+      $("#checkinReqSubmit").addEventListener("click", async function(){
+        if (guardTap(this)) return;
+        var note = $("#checkinReqNote").value.trim() || "I came today but I am not in the selected area";
+        try{
+          var ctx = checkinReqCtx || {};
+          var ins = await sb.from("checkin_requests").insert({ user_id:currentUser.id, team_id:currentUser.teamId || null, work_date:todayIST(), status:"pending", note:note, latitude:ctx.lat || null, longitude:ctx.lng || null, distance_m:ctx.distanceM || null, accuracy_m:ctx.accuracyM || null }).select("id").single();
+          if (ins.error) throw ins.error;
+          await notifyUsers(adminIds(), "checkin_requested", currentUser.name + " asked for a check-in (outside the centre area)", { checkin_request_id:ins.data.id });
+          requestCloseSheet("checkinreq", closeCheckinReq);
+          await loadAll();
+          toast("Request sent — the Admin will check you in");
+        }catch(e){
+          if (e && e.code === "23505") toast("Request already sent — waiting for Admin");
+          else toast("Couldn't send the request — try again");
+        }
+      });
+
+      /* ---------------- Check-in requests (Attendance screen) ----------------
+         Admin: pending queue (all teams) with Approve / Reject, plus
+         today's decided requests. Member: their own requests and
+         outcomes. Managers do not decide these — they go to the
+         Admins only. */
+      function renderCheckinRequests(){
+        var wrap = $("#checkinReqWrap");
+        var list = $("#checkinReqList");
+        if (!wrap || !list) return;
+        var today = todayIST();
+        if (role === "admin"){
+          var queue = checkinRequests.filter(function(r){ return r.status === "pending"; });
+          var decidedToday = checkinRequests.filter(function(r){ return r.status !== "pending" && r.workDate === today; });
+          if (!queue.length && !decidedToday.length){ wrap.style.display = "none"; return; }
+          wrap.style.display = "";
+          list.innerHTML = "";
+          queue.forEach(function(r){
+            var acct = rosterByName(r.name);
+            var card = document.createElement("div");
+            card.className = "card";
+            card.style.marginTop = "0.75rem";
+            card.setAttribute("data-stag", "");
+            var dist = (r.distanceM !== null && r.distanceM !== undefined) ? r.distanceM + " m from centre" : "Location not available";
+            card.innerHTML =
+              '<div style="display:flex; gap:0.75rem; align-items:center;">' +
+                '<div class="avatar lg" style="background:' + (acct ? acct.color : "var(--ink)") + ';">' + esc(initialsOf(r.name)) + '</div>' +
+                '<div class="grow" style="flex:1; min-width:0;">' +
+                  '<p class="row-title">' + esc(r.name) + ' · ' + esc(r.team || "") + '</p>' +
+                  '<p class="sub">' + esc(dist) + ' · ' + esc(r.requestedAt ? relTime(r.requestedAt) : "") + '</p>' +
+                  '<p class="sub">' + esc(r.note) + '</p>' +
+                '</div>' +
+              '</div>' +
+              '<div class="btn-row">' +
+                '<button class="btn accent" data-cr="approve">Approve — check in</button>' +
+                '<button class="btn grey" data-cr="reject" style="color:var(--danger-ink);">Reject</button>' +
+              '</div>';
+            card.querySelector('[data-cr="approve"]').addEventListener("click", async function(){
+              if (guardTap(this)) return;
+              try{
+                var res = await sb.rpc("approve_checkin_request", { p_request_id:r.id });
+                if (res.error) throw res.error;
+                await notifyUsers([r.userId], "checkin_approved", "Your check-in request was approved — you're checked in", { checkin_request_id:r.id });
+                await loadAll();
+                toast("Checked in — " + r.name);
+              }catch(e){ toast("Couldn't approve — try again"); }
+            });
+            card.querySelector('[data-cr="reject"]').addEventListener("click", async function(){
+              if (guardTap(this)) return;
+              try{
+                var res2 = await sb.rpc("reject_checkin_request", { p_request_id:r.id });
+                if (res2.error) throw res2.error;
+                await notifyUsers([r.userId], "checkin_rejected", "Your check-in request was rejected", { checkin_request_id:r.id });
+                await loadAll();
+                toast("Request rejected — " + r.name);
+              }catch(e){ toast("Couldn't reject — try again"); }
+            });
+            list.appendChild(card);
+          });
+          decidedToday.forEach(function(r){
+            var row = document.createElement("div");
+            row.className = "list-row";
+            row.style.cursor = "default";
+            row.innerHTML = '<span class="grow"><span class="row-title" style="display:block;">' + esc(r.name) + ' — check-in ' + esc(r.status) + '</span>' +
+              '<span class="sub" style="display:block;">' + esc(r.decidedBy ? "by " + r.decidedBy : "") + '</span></span>';
+            list.appendChild(row);
+          });
+          return;
+        }
+        if (role === "member"){
+          var mine = checkinRequests.filter(function(r){ return r.userId === currentUser.id; });
+          if (!mine.length){ wrap.style.display = "none"; return; }
+          wrap.style.display = "";
+          list.innerHTML = "";
+          mine.slice(0, 5).forEach(function(r){
+            var row = document.createElement("div");
+            row.className = "list-row";
+            row.style.cursor = "default";
+            var sub = esc(r.status) + (r.status !== "pending" && r.decidedBy ? " by " + esc(r.decidedBy) : "") + " · " + esc(r.workDate);
+            row.innerHTML = '<span class="grow"><span class="row-title" style="display:block;">Check-in request · ' + esc(r.workDate) + '</span>' +
+              '<span class="sub" style="display:block;">' + sub + '</span></span>';
+            list.appendChild(row);
+          });
+          return;
+        }
+        wrap.style.display = "none";
+      }
+
+      /* ---------------- Check-in area (Admin only) ----------------
+         Shows the current geofence pin + radius; the Admin can
+         change the radius (metres) here. The pin itself (lat/lng)
+         changes via SQL — see the migration header. */
+      function renderGeofenceAdmin(){
+        var wrap = $("#geofenceWrap");
+        if (!wrap) return;
+        if (role !== "admin"){ wrap.style.display = "none"; return; }
+        wrap.style.display = "";
+        var geo = centreGeo();
+        $("#geoTitle").textContent = (centreSettings && centreSettings.name) ? centreSettings.name : "Ouroboros Art Hub";
+        $("#geoSub").textContent = "Pin " + geo.lat.toFixed(5) + ", " + geo.lng.toFixed(5) + " · " + ((centreSettings && centreSettings.address) ? centreSettings.address : "Maruti 360 Lane, off Iskcon Cross Road");
+        var input = $("#geoRadius");
+        if (document.activeElement !== input) input.value = String(geo.radiusM);
+        input.placeholder = String(geo.radiusM);
+      }
+      $("#geoSave").addEventListener("click", async function(){
+        if (guardTap(this)) return;
+        var v = parseInt(($("#geoRadius").value || "").trim(), 10);
+        if (!v || v <= 0){ toast("Enter a radius in metres"); return; }
+        try{
+          var res = await sb.from("centre_settings").update({ radius_m:v, updated_at:new Date().toISOString(), updated_by:currentUser.id }).eq("id", "00000000-0000-0000-0000-000000000001");
+          if (res.error) throw res.error;
+          await loadAll();
+          toast("Check-in area updated — " + v + " m");
+        }catch(e){ toast("Couldn't save — try again"); }
       });
 
       /* ---------------- Today's attendance (Who's Here) ----------------
