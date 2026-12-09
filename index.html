@@ -641,6 +641,13 @@
       body.dark .switch.on{ background:var(--accent); }
       body.dark .sheet-backdrop, body.dark .picker-backdrop{ background:rgba(0,0,0,.55); }
 
+      /* ---------- Boot splash (covers the login screen until the saved session is checked) ---------- */
+      #bootSplash{ position:fixed; inset:0; z-index:999; background:#1C1C1E; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1rem; }
+      #bootSplash.hide{ display:none; }
+      .boot-spinner{ width:1.75rem; height:1.75rem; border-radius:50%; border:0.1875rem solid rgba(255,255,255,.18); border-top-color:#fff; animation:bootSpin .8s linear infinite; }
+      @keyframes bootSpin{ to{ transform:rotate(360deg); } }
+      .boot-text{ font-size:0.875rem; font-weight:500; color:var(--sec); }
+
       /* ---------- Login ---------- */
       #scr-login{ padding:2.5rem 1.25rem 1.75rem; }
       #scr-login.active{ display:flex; flex-direction:column; }
@@ -760,6 +767,13 @@
     </style>
   </head>
   <body class="dark">
+    <div id="bootSplash" role="status" aria-label="Loading">
+      <div class="login-logo">
+        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12.5l5 5 10-11"/></svg>
+      </div>
+      <div class="boot-spinner" aria-hidden="true"></div>
+      <div class="boot-text">Loading…</div>
+    </div>
     <div class="phone" id="phone">
 
       <!-- ================= LOGIN ================= -->
@@ -6954,11 +6968,23 @@
       /* Session restore: Supabase Auth persists its own session.
          A signed-in user with no (or inactive) profile row is signed
          out with "Ask your Admin" (bootUser). */
+      /* Boot splash: hide it only once the saved session has been
+         checked, so a signed-in user never sees the login form flash
+         while the session restores. */
+      function hideBootSplash(){
+        var sp = document.getElementById("bootSplash");
+        if (sp) sp.classList.add("hide");
+      }
+      /* Backstop: never trap the user behind the splash if the session
+         check hangs (slow network). */
+      setTimeout(hideBootSplash, 15000);
       if (sb){
         sb.auth.getSession().then(function(res){
           var sess = res && res.data && res.data.session;
-          if (sess && sess.user) bootUser(sess.user);
-        }).catch(function(){});
+          if (sess && sess.user){
+            bootUser(sess.user).then(function(){ hideBootSplash(); }).catch(function(){ hideBootSplash(); });
+          } else hideBootSplash();
+        }).catch(function(){ hideBootSplash(); });
         sb.auth.onAuthStateChange(function(event){
           if (event === "SIGNED_OUT" && currentUser && currentUser.id){
             if (rtChannel){ try{ sb.removeChannel(rtChannel); }catch(e){} rtChannel = null; }
@@ -6975,7 +7001,7 @@
             showScreen("login");
           }
         });
-      }
+      } else hideBootSplash();
     })();
     </script>
     <script type="module">
