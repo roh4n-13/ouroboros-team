@@ -642,11 +642,18 @@
       body.dark .sheet-backdrop, body.dark .picker-backdrop{ background:rgba(0,0,0,.55); }
 
       /* ---------- Boot splash (covers the login screen until the saved session is checked) ---------- */
-      #bootSplash{ position:fixed; inset:0; z-index:999; background:#1C1C1E; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1rem; }
+      #bootSplash{ position:fixed; inset:0; z-index:999; background:#1C1C1E; display:flex; align-items:center; justify-content:center; }
       #bootSplash.hide{ display:none; }
-      .boot-logo{ width:5rem; height:5rem; border-radius:1.25rem; animation:bootSpin 1.6s linear infinite; }
+      .boot-inner{ display:flex; flex-direction:column; align-items:center; gap:1rem; animation:bootFade .7s ease both; }
+      .boot-logo{ width:5.5rem; height:5.5rem; border-radius:1.5rem; box-shadow:0 0 2.5rem rgba(212,160,36,.28), 0 0.5rem 1.5rem rgba(0,0,0,.45); animation:bootSpin 2.4s linear infinite; }
       @keyframes bootSpin{ to{ transform:rotate(360deg); } }
-      .boot-text{ font-size:0.875rem; font-weight:500; color:var(--sec); }
+      .boot-titles{ display:flex; flex-direction:column; align-items:center; gap:.375rem; }
+      .boot-wordmark{ font-size:1.375rem; font-weight:800; letter-spacing:.38em; text-indent:.38em; color:#fff; }
+      .boot-sub{ font-size:0.6875rem; font-weight:600; letter-spacing:.32em; text-indent:.32em; color:#D4A024; text-transform:uppercase; }
+      .boot-bar{ width:8.5rem; height:0.125rem; margin-top:.5rem; background:rgba(255,255,255,.12); border-radius:999px; overflow:hidden; }
+      .boot-bar i{ display:block; height:100%; width:38%; background:linear-gradient(90deg,#D4A024,#E8C15A); border-radius:999px; animation:bootBar 1.5s ease-in-out infinite; }
+      @keyframes bootBar{ 0%{ transform:translateX(-110%); } 100%{ transform:translateX(280%); } }
+      @keyframes bootFade{ from{ opacity:0; transform:translateY(10px); } to{ opacity:1; transform:none; } }
 
       /* ---------- Login ---------- */
       #scr-login{ padding:2.5rem 1.25rem 1.75rem; }
@@ -768,8 +775,14 @@
   </head>
   <body class="dark">
     <div id="bootSplash" role="status" aria-label="Loading">
-      <img class="boot-logo" src="icon-192.png" alt="Ouroboros" />
-      <div class="boot-text">Loading…</div>
+      <div class="boot-inner">
+        <img class="boot-logo" src="icon-192.png" alt="Ouroboros" />
+        <div class="boot-titles">
+          <div class="boot-wordmark">OUROBOROS</div>
+          <div class="boot-sub">Ouroboros Art Hub</div>
+        </div>
+        <div class="boot-bar"><i></i></div>
+      </div>
     </div>
     <div class="phone" id="phone">
 
