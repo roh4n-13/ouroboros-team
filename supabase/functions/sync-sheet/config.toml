@@ -1,0 +1,25 @@
+# TeamTask — sync-sheet Edge Function config.
+#
+# NOTE ON LOCATION (verified against Supabase docs, 2026-11-21):
+# `verify_jwt` is the correct key, but the CLI reads it from the
+# PROJECT-level config file, `supabase/config.toml`, under a
+# per-function section — NOT from this file. The authoritative setting
+# lives in `supabase/config.toml`:
+#
+#   [functions.sync-sheet]
+#   verify_jwt = false
+#
+# This file is kept only as a co-located pointer so the setting is
+# visible next to the function. If the two ever disagree, the
+# project-level `supabase/config.toml` wins. (Deploying with
+# `supabase functions deploy sync-sheet --no-verify-jwt` sets the same
+# thing for that one deploy; the config file is what makes it stick.)
+#
+# verify_jwt = false is REQUIRED here: the Database Webhook on
+# public.attendance INSERT/UPDATE cannot send a user JWT, so
+# Supabase's default JWT check would reject every webhook call with
+# 401 before the function runs. Authentication is instead done
+# inside index.ts with the shared-secret header `x-webhook-secret`
+# (env WEBHOOK_SECRET — the same secret send-push uses).
+[functions.sync-sheet]
+verify_jwt = false
