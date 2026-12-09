@@ -13,7 +13,7 @@
  *     cache-first.
  */
 
-const CACHE = 'ouroboros-app-v4';
+const CACHE = 'ouroboros-app-v5';
 const CORE = [
   './',
   'index.html',
@@ -95,6 +95,9 @@ self.addEventListener('push', (event) => {
     badge: 'icon-192.png',
     data: { url },
     tag: 'teamtask', // collapses repeat notifications into one entry
+    renotify: true, // a new one still buzzes + sounds instead of silently replacing
+    requireInteraction: true, // stays on screen until the user dismisses it
+    vibrate: [200, 100, 200, 100, 200],
   });
   event.waitUntil(promise);
 });
