@@ -2196,15 +2196,26 @@
           el.textContent = sub ? "On" : "Off";
         }catch(e){ el.textContent = "Off"; }
       }
-      /* "Enable notifications" (You tab) — user gesture only, never on load. */
+      /* "Enable notifications" (You tab) — user gesture only, never on load.
+         Guarded against double-taps: the state shows "Enabling…" at once
+         and further taps are ignored while the enable is in flight, so
+         one tap can only ever create one subscription. (Repeated taps
+         used to create duplicate push_subscriptions rows, and the state
+         updated late, which made users tap again.) */
+      var notifBusy = false;
       $("#enableNotifBtn").addEventListener("click", async function(){
+        if (notifBusy) return;
         if (!window.TeamTaskPush){ toast("Notifications aren't ready yet"); return; }
         if (!currentUser || !currentUser.id){ toast("Sign in first"); return; }
-        var res = await window.TeamTaskPush.enablePush(sb, currentUser.id);
-        if (res.ok){ syncNotifState(); toast("Notifications enabled"); }
-        else if (res.reason === "permission_denied"){ syncNotifState(); toast("Notifications are blocked — enable them in browser settings"); }
-        else if (res.reason === "unsupported"){ toast("Push notifications aren't supported in this browser"); }
-        else { toast("Couldn't enable notifications — try again"); }
+        notifBusy = true;
+        var el = $("#notifState"); if (el) el.textContent = "Enabling…";
+        try{
+          var res = await window.TeamTaskPush.enablePush(sb, currentUser.id);
+          if (res.ok){ syncNotifState(); toast("Notifications enabled"); }
+          else if (res.reason === "permission_denied"){ syncNotifState(); toast("Notifications are blocked — enable them in browser settings"); }
+          else if (res.reason === "unsupported"){ syncNotifState(); toast("Push notifications aren't supported in this browser"); }
+          else { syncNotifState(); toast("Couldn't enable notifications — try again"); }
+        } finally { notifBusy = false; }
       });
       var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       /* Motion toggle (You tab): ON = the full spring motion system;
