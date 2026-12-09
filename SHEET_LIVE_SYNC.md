@@ -12,7 +12,7 @@ backup. Nothing in `Code.gs` changes.
 ```
 attendance INSERT / UPDATE
   -> Supabase Database Webhook (dashboard)
-  -> Edge Function sync-sheet  (x-webhook-secret = WEBHOOK_SECRET)
+  -> Edge Function sync-sheet  (x-webhook-secret = SHEET_WEBHOOK_SECRET)
   -> Google Sheets API v4      (service-account OAuth2)
   -> upsert row (Date + Name): update Check-In/Check-Out/Total
      if the row exists, else append a new row
@@ -49,7 +49,7 @@ supabase functions deploy sync-sheet
 ### 3. Set the secrets (never hard-code them)
 
 ```bash
-supabase secrets set WEBHOOK_SECRET='<same value send-push uses>'
+supabase secrets set SHEET_WEBHOOK_SECRET='<fresh random value, generated at setup>'
 supabase secrets set SUPABASE_URL='https://qwzdvjnrqnajrrsiwpet.supabase.co'
 supabase secrets set SUPABASE_SERVICE_ROLE_KEY='<service_role key>'
 supabase secrets set SHEET_ID='1eZjRd3arCO4O2TDLS60ItujN5gVqtP6TZq07tUB1CUI'
@@ -57,8 +57,10 @@ supabase secrets set GOOGLE_SERVICE_ACCOUNT_KEY='{"type":"service_account", ... 
 ```
 
 Notes:
-- `WEBHOOK_SECRET` is the **same** secret send-push already uses —
-  no new secret to invent; the dashboard webhook sends it.
+- `SHEET_WEBHOOK_SECRET` is the function's OWN secret, generated fresh
+  at setup — deliberately NOT the send-push `WEBHOOK_SECRET`, whose
+  value was never recorded; reusing it would risk breaking push. The
+  dashboard webhook sends this same fresh value as its header.
 - `GOOGLE_SERVICE_ACCOUNT_KEY` is the **whole JSON file content**
   on one line (the file you downloaded in step 1). Paste it as one
   quoted string; the function parses it.
@@ -75,7 +77,7 @@ Supabase Dashboard → Database → Webhooks → Create a new webhook:
 - **Type:** HTTP Request, method **POST**
 - **URL:** `https://qwzdvjnrqnajrrsiwpet.supabase.co/functions/v1/sync-sheet`
 - **HTTP Headers:** add one — name `x-webhook-secret`, value = the
-  `WEBHOOK_SECRET` value from step 3.
+  `SHEET_WEBHOOK_SECRET` value from step 3.
 - Save.
 
 (There is no SQL for this step: dashboard webhooks live outside
