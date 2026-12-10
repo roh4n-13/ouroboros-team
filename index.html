@@ -842,6 +842,15 @@
           <button class="card widget press" id="inTodayWidget" aria-label="In today — see who has arrived"></button>
         </div>
 
+        <div id="annWrap" style="display:none;">
+          <div style="display:flex; align-items:flex-end; justify-content:space-between; gap:0.75rem;">
+            <p class="section-label" style="margin-bottom:0.625rem;">Announcements</p>
+            <button class="btn accent" id="annPostBtn" style="margin-bottom:0.625rem; height:2.25rem; padding:0 0.875rem; font-size:0.9375rem;">+ Post</button>
+          </div>
+          <div id="annList"></div>
+          <div class="card empty-note" id="annEmpty" style="display:none; margin-top:0.75rem;">No announcements yet.</div>
+        </div>
+
         <div id="upNextWrap">
           <p class="section-label">Up next</p>
           <div class="card group-card" id="upNextCard"></div>
@@ -1534,6 +1543,52 @@
         </div>
       </div>
 
+      <!-- ================= ANNOUNCE SHEET ================= -->
+      <!-- Post an announcement: title + message, optional photo and
+           optional expiry date. Manager/Admin only — the Post button
+           is hidden for members, and the sheet refuses to open for
+           them too. Admin picks the audience (All teams or one team);
+           a Manager always posts to their own team. -->
+      <div class="sheet-wrap" id="sheetAnnWrap">
+        <div class="sheet-backdrop" id="sheetAnnBackdrop"></div>
+        <div class="sheet" id="sheetAnn" role="dialog" aria-label="Post an announcement">
+          <div class="sheet-head">
+            <div style="flex:1;">
+              <div class="grabber"></div>
+              <div style="display:flex; align-items:center; justify-content:space-between;">
+                <p class="sheet-title">New announcement</p>
+                <button class="text-link" id="annSheetCancel" style="color:var(--accent); padding-right:0;">Cancel</button>
+              </div>
+            </div>
+          </div>
+          <div class="qa-input-row">
+            <input id="annTitle" type="text" placeholder="Announcement title" autocomplete="off" aria-label="Announcement title" maxlength="200" />
+          </div>
+          <div class="qa-input-row" style="margin-top:0.75rem; padding-top:0.625rem; padding-bottom:0.625rem;">
+            <textarea id="annBody" rows="3" placeholder="Write the message…" aria-label="Announcement message" style="flex:1; border:0; outline:0; background:none; font-size:1rem; font-weight:500; color:var(--ink); resize:vertical; font-family:inherit;"></textarea>
+          </div>
+          <div id="annScopeWrap" style="margin-top:0.75rem;"></div>
+          <div style="margin-top:0.75rem;">
+            <p class="sub" style="margin-bottom:0.375rem;">Expires (optional)</p>
+            <div class="qa-input-row" style="margin-top:0;">
+              <input id="annExpDate" type="date" aria-label="Expiry date" style="font-size:1rem; font-weight:500;" />
+            </div>
+          </div>
+          <div id="annPhotoField" style="margin-top:0.75rem;">
+            <div id="annPhotoEmpty" style="display:flex; align-items:center; gap:0.625rem; background:var(--bg); border-radius:1.125rem; padding:0.875rem 1rem; cursor:pointer;">
+              <span class="sub">Add a photo (optional)</span>
+            </div>
+            <div id="annPhotoPreview" style="display:none; position:relative;">
+              <img id="annPhotoImg" alt="Announcement photo preview" style="width:100%; border-radius:0.75rem; display:block;" />
+              <button id="annPhotoRemove" class="qa-photo-x" aria-label="Remove photo" style="position:absolute; top:0.5rem; right:0.5rem;">✕</button>
+            </div>
+          </div>
+          <input type="file" id="annPhotoInput" accept="image/*" style="display:none;" />
+          <input type="file" id="annPhotoCamInput" accept="image/*" capture="environment" style="display:none;" />
+          <button class="btn accent" id="annPostSaveBtn" style="margin-top:0.75rem;">Post announcement</button>
+        </div>
+      </div>
+
       <!-- ================= PICKER SHEET ================= -->
       <div class="picker-wrap" id="pickerWrap">
         <div class="picker-backdrop" id="pickerBackdrop"></div>
@@ -1925,6 +1980,7 @@
       var allTeams = [], teamsById = {};
       var allProfiles = [], profilesById = {}, profilesByName = {};
       var notificationsList = [], unreadCount = 0, feedItems = [];
+      var announcements = [], annPhotoUrlCache = {};
       var mySnoozes = {}, nudgedMap = {}, remindedTaskIds = {};
       var fixReqByAtt = {}, attHistRows = [];
       var checkinRequests = [];
@@ -1979,6 +2035,7 @@
             if (extra && extra.fix_request_id) r.fix_request_id = extra.fix_request_id;
             if (extra && extra.checkin_request_id) r.checkin_request_id = extra.checkin_request_id;
             if (extra && extra.checkout_request_id) r.checkout_request_id = extra.checkout_request_id;
+            if (extra && extra.announcement_id) r.announcement_id = extra.announcement_id;
             rows.push(r);
           });
           if (rows.length) await sb.from("notifications").insert(rows);
@@ -2070,13 +2127,14 @@
           sb.from("activity_log").select("id,task_id,actor_id,action,detail,created_at").order("created_at", { ascending:false }).limit(1000),
           sb.from("attendance").select("id,user_id,organisation_id,team_id,work_date,check_in_at,check_out_at").order("work_date", { ascending:false }).limit(2000),
           sb.from("leave_requests").select("id,user_id,team_id,date_from,date_to,type,reason,status,decided_by,reject_reason,decided_at,created_at").order("created_at", { ascending:false }),
-          sb.from("notifications").select("id,user_id,kind,task_id,leave_request_id,fix_request_id,checkin_request_id,checkout_request_id,message,is_read,created_at").eq("user_id", currentUser.id).order("created_at", { ascending:false }).limit(100),
+          sb.from("notifications").select("id,user_id,kind,task_id,leave_request_id,fix_request_id,checkin_request_id,checkout_request_id,announcement_id,message,is_read,created_at").eq("user_id", currentUser.id).order("created_at", { ascending:false }).limit(100),
           sb.from("task_snoozes").select("id,user_id,task_id,snoozed_until,created_at"),
           sb.from("attendance_fix_requests").select("id,attendance_id,requested_by,status,resolved_by,resolved_at,created_at").order("created_at", { ascending:false }),
           sb.from("checkin_requests").select("id,user_id,team_id,work_date,status,note,latitude,longitude,distance_m,accuracy_m,requested_at,decided_by,decided_at,created_at").order("created_at", { ascending:false }),
           sb.from("centre_settings").select("id,name,address,lat,lng,radius_m").limit(1),
           sb.from("work_logs").select("id,user_id,team_id,title,description,created_at").order("created_at", { ascending:false }),
-          sb.from("checkout_requests").select("id,user_id,team_id,work_date,status,note,latitude,longitude,distance_m,accuracy_m,requested_at,decided_by,decided_at,created_at").order("created_at", { ascending:false })
+          sb.from("checkout_requests").select("id,user_id,team_id,work_date,status,note,latitude,longitude,distance_m,accuracy_m,requested_at,decided_by,decided_at,created_at").order("created_at", { ascending:false }),
+          sb.from("announcements").select("id,author_id,team_id,title,body,image_path,is_pinned,expires_at,created_at").order("created_at", { ascending:false })
         ]);
         if (seq !== loadSeq) return;
         var teamRows = rowsOf(res[0]), profRows = rowsOf(res[1]);
@@ -2084,7 +2142,7 @@
         var checkRows = rowsOf(res[4]), actRows = rowsOf(res[5]);
         var attRows = rowsOf(res[6]), leaveRows = rowsOf(res[7]);
         var notifRows = rowsOf(res[8]), snoozeRows = rowsOf(res[9]), fixRows = rowsOf(res[10]);
-        var checkinRows = rowsOf(res[11]), centreRows = rowsOf(res[12]), workLogRows = rowsOf(res[13]), checkoutRows = rowsOf(res[14]);
+        var checkinRows = rowsOf(res[11]), centreRows = rowsOf(res[12]), workLogRows = rowsOf(res[13]), checkoutRows = rowsOf(res[14]), annRows = rowsOf(res[15]);
         allTeams = teamRows;
         teamsById = {};
         teamRows.forEach(function(tm){ teamsById[tm.id] = tm; });
@@ -2145,7 +2203,7 @@
         notificationsList = notifRows;
         unreadCount = notifRows.filter(function(n){ return !n.is_read; }).length;
         feedItems = [];
-        notifRows.forEach(function(n){ feedItems.push({ title:n.message, sub:kindLabel(n.kind), when:relTime(n.created_at), ts:new Date(n.created_at).getTime(), kind:n.kind, taskId:n.task_id, leaveReqId:n.leave_request_id, fixReqId:n.fix_request_id, checkinReqId:n.checkin_request_id, checkoutReqId:n.checkout_request_id }); });
+        notifRows.forEach(function(n){ feedItems.push({ title:n.message, sub:kindLabel(n.kind), when:relTime(n.created_at), ts:new Date(n.created_at).getTime(), kind:n.kind, taskId:n.task_id, leaveReqId:n.leave_request_id, fixReqId:n.fix_request_id, checkinReqId:n.checkin_request_id, checkoutReqId:n.checkout_request_id, annId:n.announcement_id }); });
         actRows.forEach(function(a){ if (a.actor_id === currentUser.id) feedItems.push({ title:a.detail || a.action, sub:"", when:relTime(a.created_at), ts:new Date(a.created_at).getTime(), taskId:a.task_id }); });
         feedItems.sort(function(x, y){ return y.ts - x.ts; });
         feedItems = feedItems.slice(0, 30);
@@ -2167,6 +2225,21 @@
           var d = cr.decided_by ? profilesById[cr.decided_by] : null;
           return { id:cr.id, userId:cr.user_id, name: p ? p.name : "", phone: p ? p.phone : "", team: p ? (p.teamName || "Admin") : "", teamKey: p ? p.teamKey : null, teamId:cr.team_id, workDate:cr.work_date, status:cr.status, note:cr.note || "", lat:cr.latitude, lng:cr.longitude, distanceM:cr.distance_m, accuracyM:cr.accuracy_m, requestedAt:cr.requested_at, decidedBy: d ? d.name : "", decidedAt:cr.decided_at };
         });
+        announcements = annRows.map(function(an){
+          var p = profilesById[an.author_id] || null;
+          var tm = an.team_id ? teamsById[an.team_id] : null;
+          return { id:an.id, authorId:an.author_id, name: p ? p.name : "", teamId:an.team_id, team: tm ? tm.name : "", teamKey: tm ? teamKeyForName(tm.name) : null, title:an.title, body:an.body || "", imagePath:an.image_path || null, pinned:!!an.is_pinned, expiresAt:an.expires_at || null, createdAt:an.created_at };
+        });
+        /* Announcement photos: signed URLs from the "announcements"
+           bucket, same 7-day pattern as task proof photos. */
+        var annPaths = [];
+        annRows.forEach(function(an){ if (an.image_path && annPaths.indexOf(an.image_path) === -1) annPaths.push(an.image_path); });
+        if (annPaths.length){
+          try{
+            var annSg = await sb.storage.from("announcements").createSignedUrls(annPaths, 7 * 24 * 3600);
+            if (annSg && annSg.data) annSg.data.forEach(function(s){ if (s && s.path && s.signedUrl) annPhotoUrlCache[s.path] = s.signedUrl; });
+          }catch(e){}
+        }
         centreSettings = null;
         if (centreRows.length){
           var cs = centreRows[0];
@@ -2198,6 +2271,7 @@
       function renderAll(){
         renderTodayWidgets();
         renderToday(false);
+        renderAnnouncements();
         renderTasks();
         renderTeam();
         renderAttendance();
@@ -2230,7 +2304,7 @@
         if (!sb) return;
         if (rtChannel){ try{ sb.removeChannel(rtChannel); }catch(e){} rtChannel = null; }
         var ch = sb.channel("teamtask-live");
-        ["tasks", "submissions", "attendance", "notifications", "profiles", "teams", "task_checklist_items", "leave_requests", "attendance_fix_requests", "activity_log", "task_snoozes", "checkin_requests", "checkout_requests", "centre_settings", "work_logs"].forEach(function(tbl){
+        ["tasks", "submissions", "attendance", "notifications", "profiles", "teams", "task_checklist_items", "leave_requests", "attendance_fix_requests", "activity_log", "task_snoozes", "checkin_requests", "checkout_requests", "centre_settings", "work_logs", "announcements"].forEach(function(tbl){
           ch.on("postgres_changes", { event:"*", schema:"public", table:tbl }, function(){ scheduleReload(); });
         });
         ch.subscribe();
@@ -2292,7 +2366,7 @@
         }catch(e){ var d = new Date(ts); return d.getHours() * 60 + d.getMinutes(); }
       }
       function kindLabel(kind){
-        var map = { assigned:"Task assigned", submitted:"Approval requested", approved:"Approved", rejected:"Rejected", nudge:"Nudge", overdue:"Reminder", leave_requested:"Leave requested", leave_approved:"Leave approved", leave_rejected:"Leave rejected", fix_requested:"Fix requested", fix_resolved:"Fix resolved", deadline:"Due date", due_reminder:"Due soon", checkin_requested:"Check-in requested", checkin_approved:"Check-in approved", checkin_rejected:"Check-in rejected", checkout_requested:"Check-out requested", checkout_approved:"Check-out approved", checkout_rejected:"Check-out rejected" };
+        var map = { assigned:"Task assigned", submitted:"Approval requested", approved:"Approved", rejected:"Rejected", nudge:"Nudge", overdue:"Reminder", leave_requested:"Leave requested", leave_approved:"Leave approved", leave_rejected:"Leave rejected", fix_requested:"Fix requested", fix_resolved:"Fix resolved", deadline:"Due date", due_reminder:"Due soon", checkin_requested:"Check-in requested", checkin_approved:"Check-in approved", checkin_rejected:"Check-in rejected", checkout_requested:"Check-out requested", checkout_approved:"Check-out approved", checkout_rejected:"Check-out rejected", announcement:"Announcement" };
         return map[kind] || "";
       }
       function buildAcct(prof, team){
@@ -2707,6 +2781,7 @@
       function closeSheetEntry(id){
         if (id === "quickadd") closeSheet();
         else if (id === "worklog") closeWorkSheet();
+        else if (id === "announce") closeAnnSheet();
         else if (id === "picker") closePicker();
         else if (id === "due"){
           if (dueCommitted){ dueCommitted = false; closeDuePicker(); }
@@ -2787,7 +2862,7 @@
         if (rtChannel){ try{ sb.removeChannel(rtChannel); }catch(e){} rtChannel = null; }
         try{ if (sb) await sb.auth.signOut(); }catch(e){}
         setUser(SIGNED_OUT_USER);
-        tasks = []; rosterProfiles = []; leaveRequests = []; attHistRows = []; feedItems = []; notificationsList = [];
+        tasks = []; rosterProfiles = []; leaveRequests = []; attHistRows = []; feedItems = []; notificationsList = []; announcements = []; annPhotoUrlCache = {};
         attStateByPhone = {};
         unreadCount = 0;
         applyUser();
@@ -6028,6 +6103,7 @@
         }
         if (f.kind === "leave_requested" || f.kind === "leave_approved" || f.kind === "leave_rejected") return "leave";
         if (f.kind && (f.kind.indexOf("checkin_") === 0 || f.kind.indexOf("checkout_") === 0 || f.kind.indexOf("fix_") === 0)) return "attendance";
+        if (f.kind === "announcement") return "today";
         return null;
       }
       function openFeedItem(f){
@@ -6035,6 +6111,7 @@
         if (t === "task") openDetail(f.taskId);
         else if (t === "leave") navTo("leave");
         else if (t === "attendance") navTo("attendance");
+        else if (t === "today") navTo("today");
       }
       /* Badge = unread notifications count. The Earlier feed is the
          user's notification + activity history, newest first. */
@@ -7127,11 +7204,15 @@
       });
       $("#photoTakeBtn").addEventListener("click", function(){
         requestCloseSheet("photo", closePhotoChoice);
-        if (photoChoiceTarget === "submit") $("#submitPhotoCamInput").click(); else photoCamInput.click();
+        if (photoChoiceTarget === "submit") $("#submitPhotoCamInput").click();
+        else if (photoChoiceTarget === "announce") $("#annPhotoCamInput").click();
+        else photoCamInput.click();
       });
       $("#photoGalleryBtn").addEventListener("click", function(){
         requestCloseSheet("photo", closePhotoChoice);
-        if (photoChoiceTarget === "submit") $("#submitPhotoInput").click(); else photoInput.click();
+        if (photoChoiceTarget === "submit") $("#submitPhotoInput").click();
+        else if (photoChoiceTarget === "announce") $("#annPhotoInput").click();
+        else photoInput.click();
       });
       $("#photoChoiceCancel").addEventListener("click", function(){ requestCloseSheet("photo", closePhotoChoice); });
       $("#photoChoiceBackdrop").addEventListener("click", function(){ requestCloseSheet("photo", closePhotoChoice); });
@@ -7339,6 +7420,248 @@
         closeWorkSheet();
         await loadAll();
         if (currentScreen !== "work") navTo("work");
+      });
+
+      /* ---------------- Announcements ----------------
+         Manager/Admin posts shown on the home page: title + message,
+         optional photo (compressed ~200 KB, "announcements" bucket),
+         optional expiry (hidden once it passes), and pinning.
+         Scope: Admin posts to all teams (team_id NULL) or one team;
+         a Manager always posts to their own team. Visibility is
+         role-scoped client-side too (RLS is the real gate): everyone
+         sees all-team posts + their own team's posts. No edit — a
+         post can only be pinned/unpinned (RPC) or deleted (author
+         or Admin). Posting notifies the audience in-app only. */
+      var annWrapEl = $("#sheetAnnWrap"), annCloseTimer = null;
+      var annScopeTeamId = null; /* Admin picker: null = all teams */
+      var annPhotoData = null, annPhotoBlob = null;
+      function annPhotoUrlFor(path){ if (!path) return null; return annPhotoUrlCache[path] || null; }
+      function announcementsVisible(){
+        var now = Date.now();
+        var rows = announcements.filter(function(a){
+          if (role === "admin") return true;
+          if (a.teamId === null || a.teamId === undefined) return true;
+          return a.teamId === currentUser.teamId;
+        }).filter(function(a){
+          return !a.expiresAt || new Date(a.expiresAt).getTime() > now;
+        });
+        rows.sort(function(x, y){
+          var xp = x.pinned ? 1 : 0, yp = y.pinned ? 1 : 0;
+          if (yp !== xp) return yp - xp;
+          return new Date(y.createdAt).getTime() - new Date(x.createdAt).getTime();
+        });
+        return rows;
+      }
+      function renderAnnouncements(){
+        var wrap = $("#annWrap");
+        if (!wrap) return;
+        var canPost = role === "admin" || role === "manager";
+        $("#annPostBtn").style.display = canPost ? "" : "none";
+        var rows = announcementsVisible();
+        wrap.style.display = (rows.length || canPost) ? "" : "none";
+        var list = $("#annList");
+        list.innerHTML = "";
+        rows.forEach(function(a){
+          var card = document.createElement("div");
+          card.className = "card";
+          card.style.marginTop = "0.75rem";
+          var scope = a.teamId ? esc(a.team || "") : "Everyone";
+          var img = a.imagePath ? annPhotoUrlFor(a.imagePath) : null;
+          var html = "";
+          if (a.pinned) html += '<p style="margin-bottom:0.375rem;"><span class="chip accent">Pinned</span></p>';
+          html += '<p style="font-size:1rem; font-weight:600; line-height:1.35;">' + esc(a.title) + '</p>';
+          if (a.body) html += '<p class="sub" style="margin-top:0.25rem; line-height:1.45;">' + esc(a.body) + '</p>';
+          if (img) html += '<img src="' + esc(img) + '" alt="" style="width:100%; border-radius:0.75rem; margin-top:0.5rem; display:block;" />';
+          html += '<p class="sub" style="margin-top:0.375rem;">' + esc(a.name) + ' · ' + scope + ' · ' + esc(relTime(a.createdAt)) + '</p>';
+          card.innerHTML = html;
+          var canManage = role === "admin" || a.authorId === currentUser.id;
+          if (canManage){
+            var row = document.createElement("div");
+            row.style.display = "flex";
+            row.style.gap = "1rem";
+            row.style.marginTop = "0.5rem";
+            var pinBtn = document.createElement("button");
+            pinBtn.className = "text-link";
+            pinBtn.style.color = "var(--accent)";
+            pinBtn.style.padding = "0";
+            pinBtn.textContent = a.pinned ? "Unpin" : "Pin";
+            pinBtn.addEventListener("click", async function(){
+              if (guardTap(pinBtn)) return;
+              var res = await sb.rpc("set_announcement_pinned", { p_id: a.id, p_pinned: !a.pinned });
+              if (res.error){ toast("Couldn't update the pin — try again"); return; }
+              toast(a.pinned ? "Unpinned" : "Pinned");
+              await loadAll();
+            });
+            row.appendChild(pinBtn);
+            var delBtn = document.createElement("button");
+            delBtn.className = "text-link";
+            delBtn.style.color = "var(--danger-ink)";
+            delBtn.style.padding = "0";
+            delBtn.textContent = "Delete";
+            delBtn.addEventListener("click", async function(){
+              if (delBtn.dataset.armed !== "yes"){
+                delBtn.dataset.armed = "yes";
+                delBtn.textContent = "Tap again to delete";
+                setTimeout(function(){ if (delBtn.dataset.armed === "yes"){ delBtn.dataset.armed = ""; delBtn.textContent = "Delete"; } }, 4000);
+                return;
+              }
+              delBtn.disabled = true;
+              try{
+                if (a.imagePath){ try{ await sb.storage.from("announcements").remove([a.imagePath]); }catch(_e){} }
+                var err = (await sb.from("announcements").delete().eq("id", a.id)).error;
+                if (err) throw err;
+                toast("Announcement deleted");
+                await loadAll();
+              }catch(e){ toast("Couldn't delete — try again"); delBtn.disabled = false; delBtn.dataset.armed = ""; delBtn.textContent = "Delete"; }
+            });
+            row.appendChild(delBtn);
+            card.appendChild(row);
+          }
+          list.appendChild(card);
+        });
+        var empty = $("#annEmpty");
+        if (empty) empty.style.display = rows.length ? "none" : "";
+      }
+      function setAnnPhotoUI(){
+        $("#annPhotoEmpty").style.display = annPhotoData ? "none" : "flex";
+        $("#annPhotoPreview").style.display = annPhotoData ? "block" : "none";
+        if (annPhotoData) $("#annPhotoImg").src = annPhotoData;
+      }
+      function renderAnnScope(){
+        var w = $("#annScopeWrap");
+        if (!w) return;
+        w.innerHTML = "";
+        if (role === "admin"){
+          var lab = document.createElement("p");
+          lab.className = "sub";
+          lab.style.marginBottom = "0.375rem";
+          lab.textContent = "Who sees this";
+          w.appendChild(lab);
+          var opts = [{ id:null, name:"All teams" }].concat(allTeams.map(function(t){ return { id:t.id, name:t.name }; }));
+          opts.forEach(function(o){
+            var b = document.createElement("button");
+            b.className = "picker-opt" + (annScopeTeamId === o.id ? " sel" : "");
+            b.innerHTML = '<span class="move-radio"></span><span class="grow">' + esc(o.name) + '</span>';
+            b.addEventListener("click", function(){ annScopeTeamId = o.id; renderAnnScope(); });
+            w.appendChild(b);
+          });
+        } else {
+          var p = document.createElement("p");
+          p.className = "sub";
+          p.textContent = "Only " + (currentUser.team || "your team") + " will see this.";
+          w.appendChild(p);
+        }
+      }
+      function openAnnSheet(){
+        if (role !== "admin" && role !== "manager") return;
+        $("#annTitle").value = "";
+        $("#annBody").value = "";
+        $("#annExpDate").value = "";
+        annScopeTeamId = null;
+        annPhotoData = null; annPhotoBlob = null;
+        $("#annPhotoInput").value = "";
+        $("#annPhotoCamInput").value = "";
+        setAnnPhotoUI();
+        renderAnnScope();
+        clearTimeout(annCloseTimer);
+        annWrapEl.classList.remove("closing");
+        annWrapEl.classList.remove("reopening");
+        annWrapEl.classList.add("open");
+        pushSheet("announce");
+      }
+      function closeAnnSheet(){
+        if (!annWrapEl.classList.contains("open") || annWrapEl.classList.contains("closing")) return;
+        annWrapEl.classList.add("closing");
+        annCloseTimer = setTimeout(function(){
+          annWrapEl.classList.remove("open");
+          annWrapEl.classList.remove("closing");
+          annWrapEl.classList.remove("reopening");
+          resetBackdrop(annWrapEl);
+        }, motionFx() ? 300 : 40);
+      }
+      $("#annPostBtn").addEventListener("click", function(){ openAnnSheet(); });
+      $("#annSheetCancel").addEventListener("click", function(){ requestCloseSheet("announce", closeAnnSheet); });
+      $("#sheetAnnBackdrop").addEventListener("click", function(){ requestCloseSheet("announce", closeAnnSheet); });
+      attachSheetDrag(annWrapEl, function(){ requestCloseSheet("announce", closeAnnSheet); });
+      $("#annPhotoField").addEventListener("click", function(){
+        photoChoiceTarget = "announce";
+        $("#photoChoiceTitle").textContent = "Announcement photo";
+        showPickerWrap(photoChoiceWrap);
+        pushSheet("photo");
+        staggerIn($$(".picker-opt", photoChoiceWrap));
+      });
+      $("#annPhotoRemove").addEventListener("click", function(e){
+        e.stopPropagation();
+        annPhotoData = null; annPhotoBlob = null;
+        $("#annPhotoInput").value = "";
+        $("#annPhotoCamInput").value = "";
+        setAnnPhotoUI();
+      });
+      function handleAnnPhotoFile(input){
+        var f = input.files && input.files[0];
+        if (!f) return;
+        compressPhotoFile(f, function(blob, url){
+          if (!blob){ toast("Couldn't read that photo"); return; }
+          annPhotoData = url;
+          annPhotoBlob = blob;
+          setAnnPhotoUI();
+          toast("Photo added");
+        });
+      }
+      $("#annPhotoInput").addEventListener("change", function(){ handleAnnPhotoFile($("#annPhotoInput")); });
+      $("#annPhotoCamInput").addEventListener("change", function(){ handleAnnPhotoFile($("#annPhotoCamInput")); });
+      function announcementAudience(teamId){
+        var audience = [];
+        if (teamId){
+          allProfiles.forEach(function(p){ if (p.is_active && p.team_id === teamId) audience.push(p.id); });
+        } else {
+          allProfiles.forEach(function(p){ if (p.is_active) audience.push(p.id); });
+        }
+        return audience;
+      }
+      $("#annPostSaveBtn").addEventListener("click", async function(){
+        var title = $("#annTitle").value.trim();
+        var body = $("#annBody").value.trim();
+        if (!title){ toast("Add a title first"); return; }
+        if (title.length > 200){ toast("Keep the title under 200 characters"); return; }
+        if (!body){ toast("Write the message first"); return; }
+        if (role !== "admin" && role !== "manager"){ toast("Only Managers and Admins can post"); return; }
+        var teamId = role === "admin" ? annScopeTeamId : (currentUser.teamId || null);
+        var expVal = $("#annExpDate").value;
+        var expiresAt = null;
+        if (expVal){
+          var expMs = new Date(expVal + "T23:59:59+05:30").getTime();
+          if (isNaN(expMs)){ toast("Pick a valid expiry date"); return; }
+          if (expMs <= Date.now()){ toast("Pick a future expiry date"); return; }
+          expiresAt = new Date(expMs).toISOString();
+        }
+        if (!sb || !currentUser || !currentUser.id){ toast("Couldn't post — check your connection and try again"); return; }
+        var btn = this;
+        btn.disabled = true;
+        var id = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : ("ann-" + Date.now().toString(36) + "-" + Math.floor(Math.random() * 1e9).toString(36));
+        var imagePath = null;
+        try{
+          if (annPhotoBlob){
+            imagePath = currentUser.id + "/" + id + ".jpg";
+            var up = await sb.storage.from("announcements").upload(imagePath, annPhotoBlob, { contentType:"image/jpeg", upsert:true });
+            if (up.error) throw up.error;
+          }
+          var ins = await sb.from("announcements").insert({ id:id, author_id: currentUser.id, team_id: teamId, title:title, body:body, image_path: imagePath, is_pinned:false, expires_at: expiresAt }).select("id").single();
+          if (ins.error) throw ins.error;
+          /* Notify the audience in-app only (best effort — the post
+             already succeeded, so a notification failure never
+             blocks it). Manager: own team. Admin: the chosen team,
+             or everyone when the post is for all teams. */
+          try{
+            await notifyUsers(announcementAudience(teamId), "announcement", title, { announcement_id: id });
+          }catch(_e){}
+          toast("Announcement posted");
+          closeAnnSheet();
+          await loadAll();
+        }catch(e){
+          if (imagePath){ try{ await sb.storage.from("announcements").remove([imagePath]); }catch(_e){} }
+          toast("Couldn't post — try again");
+        } finally { btn.disabled = false; }
       });
 
       /* ---------------- Add member (Admin only) ---------------- */
@@ -7598,7 +7921,7 @@
           if (event === "SIGNED_OUT" && currentUser && currentUser.id){
             if (rtChannel){ try{ sb.removeChannel(rtChannel); }catch(e){} rtChannel = null; }
             setUser(SIGNED_OUT_USER);
-            tasks = []; rosterProfiles = []; leaveRequests = []; attHistRows = []; feedItems = []; notificationsList = [];
+            tasks = []; rosterProfiles = []; leaveRequests = []; attHistRows = []; feedItems = []; notificationsList = []; announcements = []; annPhotoUrlCache = {};
             attStateByPhone = {};
             unreadCount = 0;
             applyUser();
