@@ -1,0 +1,34 @@
+# Expired announcements cleanup — calls the cleanup-announcements
+# Edge Function once an hour.
+#
+# SETUP (once, in the repo settings — NOT in this file):
+#   1. Pick a random secret value. Set it as a Supabase function
+#      secret: `supabase secrets set CLEANUP_ANNOUNCEMENTS_SECRET=<value>`
+#      (same step as DUE_REMINDERS_SECRET was set up for due-reminders).
+#   2. Create a GitHub Actions secret named CLEANUP_ANNOUNCEMENTS_SECRET
+#      with the SAME value (repo Settings → Secrets and variables →
+#      Actions → New repository secret).
+#   No secret or key is stored in this file.
+#
+# The function itself authenticates the call with the shared-secret
+# header `x-webhook-secret` (checked inside the function); it runs
+# with verify_jwt = false (see supabase/config.toml) because GitHub
+# Actions cannot send a user JWT.
+
+name: Cleanup expired announcements
+
+on:
+  schedule:
+    - cron: "0 * * * *" # every hour
+  workflow_dispatch: # manual run from the Actions tab
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Call cleanup-announcements function
+        run: |
+          curl --fail -sS -X POST "https://qwzdvjnrqnajrrsiwpet.supabase.co/functions/v1/cleanup-announcements" \
+            -H "x-webhook-secret: ${{ secrets.CLEANUP_ANNOUNCEMENTS_SECRET }}" \
+            -H "Content-Type: application/json" \
+            -d '{}'
