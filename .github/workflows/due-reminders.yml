@@ -1,4 +1,4 @@
-# Due reminders — calls the due-reminders Edge Function every 15 minutes.
+# Due reminders — calls the due-reminders Edge Function. The schedule now runs from Supabase pg_cron every 15 minutes.
 #
 # SETUP (once, in the repo settings — NOT in this file):
 #   Create a GitHub Actions secret named DUE_REMINDERS_SECRET whose value
@@ -9,14 +9,9 @@
 # header `x-webhook-secret` (checked inside the function); it runs
 # with verify_jwt = false (see supabase/config.toml) because GitHub
 # Actions cannot send a user JWT.
-
 name: Due reminders
-
 on:
-  schedule:
-    - cron: "7,22,37,52 * * * *" # every 15 minutes
   workflow_dispatch: # manual run from the Actions tab
-
 jobs:
   remind:
     runs-on: ubuntu-latest
