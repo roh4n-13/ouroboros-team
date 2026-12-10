@@ -2145,8 +2145,8 @@
         notificationsList = notifRows;
         unreadCount = notifRows.filter(function(n){ return !n.is_read; }).length;
         feedItems = [];
-        notifRows.forEach(function(n){ feedItems.push({ title:n.message, sub:kindLabel(n.kind), when:relTime(n.created_at), ts:new Date(n.created_at).getTime() }); });
-        actRows.forEach(function(a){ if (a.actor_id === currentUser.id) feedItems.push({ title:a.detail || a.action, sub:"", when:relTime(a.created_at), ts:new Date(a.created_at).getTime() }); });
+        notifRows.forEach(function(n){ feedItems.push({ title:n.message, sub:kindLabel(n.kind), when:relTime(n.created_at), ts:new Date(n.created_at).getTime(), kind:n.kind, taskId:n.task_id, leaveReqId:n.leave_request_id, fixReqId:n.fix_request_id, checkinReqId:n.checkin_request_id, checkoutReqId:n.checkout_request_id }); });
+        actRows.forEach(function(a){ if (a.actor_id === currentUser.id) feedItems.push({ title:a.detail || a.action, sub:"", when:relTime(a.created_at), ts:new Date(a.created_at).getTime(), taskId:a.task_id }); });
         feedItems.sort(function(x, y){ return y.ts - x.ts; });
         feedItems = feedItems.slice(0, 30);
         mySnoozes = {};
@@ -5979,9 +5979,10 @@
           }
           wrap.appendChild(item);
         });
-        /* own leave / check-in / check-out requests with live status */
+        /* own leave / check-in / check-out requests with live status.
+           Tapping one opens its screen (Leave / Attendance). */
         var reqCount = mine.length;
-        function memberReqRow(title, sub, status){
+        function memberReqRow(title, sub, status, target){
           var item = document.createElement("div");
           if (reqCount > 0) item.style.borderTop = "0.0625rem solid var(--hair)";
           reqCount++;
@@ -5990,7 +5991,12 @@
             : '<span class="chip accent">Waiting</span>';
           var row = document.createElement("div");
           row.className = "list-row";
-          row.style.cursor = "default";
+          if (target){
+            row.style.cursor = "pointer";
+            row.addEventListener("click", function(){ navTo(target); });
+          } else {
+            row.style.cursor = "default";
+          }
           row.innerHTML = '<div class="grow"><p class="row-title">' + esc(title) + '</p><span class="sub" style="display:block;">' + esc(sub) + '</span></div>' + chipHtml;
           item.appendChild(row);
           wrap.appendChild(item);
@@ -6002,14 +6008,33 @@
           return s;
         }
         myLeave.forEach(function(r){
-          memberReqRow("Leave · " + leaveTitle(r), reqStatusSub(r) + " · " + r.type, r.status);
+          memberReqRow("Leave · " + leaveTitle(r), reqStatusSub(r) + " · " + r.type, r.status, "leave");
         });
         myCi.forEach(function(r){
-          memberReqRow("Check-in request · " + r.workDate, reqStatusSub(r), r.status);
+          memberReqRow("Check-in request · " + r.workDate, reqStatusSub(r), r.status, "attendance");
         });
         myCo.forEach(function(r){
-          memberReqRow("Check-out request · " + r.workDate, reqStatusSub(r), r.status);
+          memberReqRow("Check-out request · " + r.workDate, reqStatusSub(r), r.status, "attendance");
         });
+      }
+      /* Tapping an Earlier feed item opens what it refers to: a task's
+         detail, the Leave screen, or the Attendance screen. Items with
+         no usable target stay untappable. Navigation only — nothing is
+         marked read here ("Mark all read" owns that). */
+      function feedTarget(f){
+        if (f.taskId && taskById(f.taskId)){
+          if (!f.kind) return "task"; /* activity row */
+          if (f.kind === "assigned" || f.kind === "submitted" || f.kind === "approved" || f.kind === "rejected" || f.kind === "deadline" || f.kind === "overdue" || f.kind === "nudge" || f.kind === "due_reminder") return "task";
+        }
+        if (f.kind === "leave_requested" || f.kind === "leave_approved" || f.kind === "leave_rejected") return "leave";
+        if (f.kind && (f.kind.indexOf("checkin_") === 0 || f.kind.indexOf("checkout_") === 0 || f.kind.indexOf("fix_") === 0)) return "attendance";
+        return null;
+      }
+      function openFeedItem(f){
+        var t = feedTarget(f);
+        if (t === "task") openDetail(f.taskId);
+        else if (t === "leave") navTo("leave");
+        else if (t === "attendance") navTo("attendance");
       }
       /* Badge = unread notifications count. The Earlier feed is the
          user's notification + activity history, newest first. */
@@ -6061,7 +6086,12 @@
         feedItems.forEach(function(f){
           var row = document.createElement("div");
           row.className = "list-row";
-          row.style.cursor = "default";
+          if (feedTarget(f)){
+            row.style.cursor = "pointer";
+            row.addEventListener("click", function(){ openFeedItem(f); });
+          } else {
+            row.style.cursor = "default";
+          }
           row.innerHTML = '<div class="grow"><p class="row-title">' + esc(f.title) + '</p>' + (f.sub ? '<p class="sub">' + esc(f.sub) + '</p>' : "") + '</div><span class="sub">' + esc(f.when) + '</span>';
           elist.appendChild(row);
         });
