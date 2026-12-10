@@ -100,6 +100,8 @@
       .btn{ height:3.125rem; border-radius:1rem; font-size:1rem; font-weight:600; display:flex; align-items:center; justify-content:center; gap:0.5rem; width:100%; transition:transform .18s var(--ease), background .2s var(--ease), color .2s var(--ease); }
       .btn:active{ transform:scale(.97); }
       .btn.accent{ background:#C93A0B; color:#fff; }
+      /* Announcements + Post: premium gold pill, same spot as before */
+      #annPostBtn{ background:#D4A024; color:#1A1A1A; border-radius:999px; box-shadow:0 2px 10px rgba(212,160,36,.35); }
       .btn.black{ background:var(--ink); color:#fff; }
       .btn.grey{ background:var(--neutral-bg); color:var(--ink); }
       .btn.done-state{ background:var(--success-bg); color:var(--success-ink); pointer-events:none; }
@@ -3160,7 +3162,7 @@
         $("#detailChips").innerHTML =
           '<span class="chip neutral">' + esc(t.team) + '</span>' +
           '<span class="chip neutral">' + esc(t.first) + '</span>' +
-          '<span class="chip neutral">' + esc(t.due || "No due date") + '</span>' +
+          (t.due ? '<span class="chip neutral">' + esc(t.due) + '</span>' : '') +
           '<span class="chip ' + chipKind + '">' + esc(prio) + '</span>' + lateChip + statusChip;
         /* the optional description written in Quick add */
         var descSec = $("#detailDesc");
@@ -3787,13 +3789,13 @@
         var queue = roleQueue();
         if (queue.length){
           var t = taskById(queue[0]);
-          var meta = { time:(t.dueShort || "No due date"), danger:(t.group === "overdue") };
+          var meta = { time:(t.dueShort || ""), danger:(t.group === "overdue") };
           var card = document.createElement("div");
           card.className = "card next-card" + (animate ? " enter" : "");
           card.innerHTML =
             '<button class="next-check" aria-label="Mark ' + esc(t.title) + ' done">' + CHECK_SVG + '</button>' +
             '<button class="next-main">' +
-              '<span class="row-time' + (meta.danger ? ' danger' : '') + '" style="display:block;">' + meta.time + '</span>' +
+              (meta.time ? '<span class="row-time' + (meta.danger ? ' danger' : '') + '" style="display:block;">' + meta.time + '</span>' : '') +
               '<span class="row-title" style="display:block;">' + esc(t.title) + '</span>' +
               '<span class="sub" style="display:block;">' + esc(t.team) + ' · ' + esc(t.first) + '</span>' +
             '</button>' +
@@ -3824,12 +3826,12 @@
         list.innerHTML = "";
         rest.forEach(function(id){
           var t = taskById(id);
-          var meta = { time:(t.dueShort || "No due date"), danger:(t.group === "overdue") };
+          var meta = { time:(t.dueShort || ""), danger:(t.group === "overdue") };
           var btn = document.createElement("button");
           btn.className = "list-row press";
           btn.setAttribute("data-stag", "");
           btn.innerHTML =
-            '<span class="grow"><span class="row-time' + (meta.danger ? ' danger' : '') + '" style="display:block;">' + meta.time + '</span>' +
+            '<span class="grow">' + (meta.time ? '<span class="row-time' + (meta.danger ? ' danger' : '') + '" style="display:block;">' + meta.time + '</span>' : '') +
             '<span class="row-title" style="display:block;">' + esc(t.title) + '</span>' +
             '<span class="sub" style="display:block;">' + esc(t.team) + ' · ' + esc(t.first) + '</span></span>' +
             '<span class="chip ' + t.chipKind + '">' + esc(t.chip) + '</span>' +
@@ -3974,7 +3976,7 @@
             btn.innerHTML =
               '<span class="thumb" style="background:' + t.tint + ';">' + ICONS[t.icon] + '</span>' +
               '<span class="grow"><span class="row-title" style="display:block;' + (t.done ? ' color:var(--sec); text-decoration:line-through;' : '') + '">' + esc(t.title) + '</span>' +
-              '<span class="sub" style="display:block;">' + esc(t.team) + ' · ' + esc(t.due || "No due date") + '</span>' +
+              '<span class="sub" style="display:block;">' + (t.due ? esc(t.team) + ' · ' + esc(t.due) : esc(t.team)) + '</span>' +
               (rejected ? '<span class="sub" style="display:block; color:var(--danger-ink); font-weight:600;">Rejected — ' + esc(t.submission.reason || "") + '</span>' : '') + '</span>' +
               (t.done ? '<span class="chip success check-pop">Done</span>' : rejected ? '<span class="chip danger">Rejected</span>' : (t.submission && t.submission.status === "waiting") ? '<span class="chip accent">Waiting</span>' : t.started ? '<span class="chip accent">In Progress</span>' : '<span class="chip ' + t.chipKind + '">' + esc(t.chip) + '</span>') +
               (!t.done && canComplete(t) ? '<span class="row-check" data-rowcheck role="button" aria-label="Mark ' + esc(t.title) + ' done">' + CHECK_SVG + '</span>' : '');
@@ -6606,7 +6608,7 @@
           btn.className = "list-row press";
           btn.setAttribute("data-stag", "");
           btn.innerHTML =
-            '<span class="grow"><span class="row-time" style="display:block;">' + esc(t.dueShort || "No due date") + '</span>' +
+            '<span class="grow">' + (t.dueShort ? '<span class="row-time" style="display:block;">' + esc(t.dueShort) + '</span>' : '') +
             '<span class="row-title" style="display:block;">' + esc(t.title) + '</span>' +
             '<span class="sub" style="display:block;">' + esc(t.team) + ' · ' + esc(t.first) + '</span></span>' +
             '<span class="chip ' + t.chipKind + '">' + esc(t.chip) + '</span>';
@@ -7720,12 +7722,14 @@
           }
           var ins = await sb.from("announcements").insert({ id:id, author_id: currentUser.id, team_id: teamId, title:title, body:body, image_path: imagePath, is_pinned:false, expires_at: expiresAt }).select("id").single();
           if (ins.error) throw ins.error;
-          /* Notify the audience in-app only (best effort — the post
+          /* Notify the audience in-app + push: the notifications
+             INSERT also triggers the send-push webhook, so members
+             get a phone notification too (best effort — the post
              already succeeded, so a notification failure never
              blocks it). Manager: own team. Admin: the chosen team,
              or everyone when the post is for all teams. */
           try{
-            await notifyUsers(announcementAudience(teamId), "announcement", title, { announcement_id: id });
+            await notifyUsers(announcementAudience(teamId), "announcement", currentUser.name + " posted: " + title, { announcement_id: id });
           }catch(_e){}
           toast("Announcement posted");
           closeAnnSheet();
