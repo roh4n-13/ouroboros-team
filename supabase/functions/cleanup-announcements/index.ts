@@ -71,6 +71,7 @@ function restHeaders(serviceRoleKey: string): Record<string, string> {
 
 interface AnnouncementRow {
   id: string;
+  author_id: string;
   image_path: string | null;
   expires_at: string | null;
 }
@@ -82,7 +83,7 @@ async function fetchExpired(
 ): Promise<AnnouncementRow[]> {
   const url =
     `${supabaseUrl}/rest/v1/announcements` +
-    `?select=id,image_path,expires_at` +
+    `?select=id,author_id,image_path,expires_at` +
     `&expires_at=lt.${encodeURIComponent(nowIso)}` +
     `&limit=1000`;
   const res = await fetch(url, { headers: restHeaders(serviceRoleKey) });
@@ -189,10 +190,22 @@ Deno.serve(async (req: Request): Promise<Response> => {
     expired++;
 
     // Photo first, best effort (404 = already gone counts as deleted).
+    // Only delete a photo whose path is exactly the announcement's
+    // own upload (<author_id>/<announcement_id>.jpg). Anything else
+    // — including a '..' traversal — is never deleted; the row is
+    // still removed and the mismatch is logged.
     if (row.image_path) {
-      const photoOk = await deletePhoto(supabaseUrl, serviceRoleKey, row.image_path);
-      if (photoOk) imagesDeleted++;
-      else imageFailures++;
+      const expected = `${row.author_id}/${row.id}.jpg`;
+      if (row.image_path !== expected) {
+        console.error(
+          `[cleanup-announcements] refusing to delete unexpected image path for ${row.id}: ${row.image_path}`,
+        );
+        imageFailures++;
+      } else {
+        const photoOk = await deletePhoto(supabaseUrl, serviceRoleKey, row.image_path);
+        if (photoOk) imagesDeleted++;
+        else imageFailures++;
+      }
     }
 
     // Row delete is never skipped because of a photo failure.
