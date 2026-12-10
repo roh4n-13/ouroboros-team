@@ -300,20 +300,25 @@ export async function handler(req: Request): Promise<Response> {
 
   // --- Parse the Database Webhook payload. ---
   // Supabase sends { type: "INSERT"|"UPDATE", table, schema,
-  // record: <new row>, old_record: <old row>|null }.
-  // Accept a bare row too, defensively.
+  // record: <new row>, old_record: <old row>|null }. The envelope is
+  // validated; a bare row is not accepted. The attendance row is
+  // then re-read from the database — the caller-supplied record is
+  // used ONLY for its user_id / work_date keys, never for the
+  // check-in / check-out values written to the Sheet.
   let payload: Record<string, unknown>;
   try {
     payload = (await req.json()) as Record<string, unknown>;
   } catch {
     return json(400, { error: "invalid_json" });
   }
-  const record = (
-    (payload.record as Record<string, unknown> | undefined) ?? payload
-  ) as Record<string, unknown>;
-  const userId = record.user_id as string | undefined;
-  const workDate = record.work_date as string | undefined;
-  if (!userId || !workDate) {
+  if ((payload.type !== "INSERT" && payload.type !== "UPDATE") ||
+      payload.table !== "attendance" || payload.schema !== "public") {
+    return json(400, { error: "unexpected_payload" });
+  }
+  const record = payload.record as Record<string, unknown> | undefined;
+  const userId = record?.user_id as string | undefined;
+  const workDate = record?.work_date as string | undefined;
+  if (!record || !userId || !workDate) {
     return json(400, { error: "missing_user_id_or_work_date" });
   }
 
@@ -343,9 +348,14 @@ export async function handler(req: Request): Promise<Response> {
       ),
       sbGet(supabaseUrl, serviceRoleKey, `/rest/v1/teams?select=id,name`),
     ]);
-    // Prefer the fresh row just read back (covers UPDATE webhooks
-    // whose record may lag); fall back to the webhook record.
-    const att = (attendanceRows[0] as Record<string, unknown> | undefined) ?? record;
+    // The attendance row is read back from the database. If it does
+    // not exist, there is nothing to sync — skip instead of writing
+    // the caller-supplied record to the Sheet.
+    const att = attendanceRows[0] as Record<string, unknown> | undefined;
+    if (!att) {
+      console.warn(`[sync-sheet] no attendance row for user ${userId} on ${workDate}; skipping`);
+      return json(404, { error: "attendance_not_found" });
+    }
     const profile = (profileRows[0] as Record<string, unknown> | undefined) ?? {};
     const teamNameById: Record<string, string> = {};
     (teamRows as Record<string, unknown>[]).forEach((t) => {
@@ -398,8 +408,10 @@ export async function handler(req: Request): Promise<Response> {
     ]);
     return json(200, { result: "appended", date: row.date, name: row.name });
   } catch (err) {
+    // Generic error only: the detail (URLs, tokens, row contents)
+    // must never be echoed back to the caller.
     console.error("[sync-sheet] sync failed:", err);
-    return json(500, { error: "sync_failed", detail: String((err as Error)?.message ?? err).slice(0, 300) });
+    return json(500, { error: "sync_failed" });
   }
 }
 
