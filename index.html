@@ -6,6 +6,7 @@
     <meta name="color-scheme" content="dark" />
     <link rel="manifest" href="manifest.webmanifest" />
     <meta name="theme-color" content="#1C1C1E" />
+    <meta name="description" content="Ouroboros App — tasks, attendance and photo proof for Ouroboros Art Hub teams." />
     <link rel="apple-touch-icon" href="apple-touch-icon.png" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -98,7 +99,7 @@
 
       .btn{ height:3.125rem; border-radius:1rem; font-size:1rem; font-weight:600; display:flex; align-items:center; justify-content:center; gap:0.5rem; width:100%; transition:transform .18s var(--ease), background .2s var(--ease), color .2s var(--ease); }
       .btn:active{ transform:scale(.97); }
-      .btn.accent{ background:var(--accent); color:#fff; }
+      .btn.accent{ background:#C93A0B; color:#fff; }
       .btn.black{ background:var(--ink); color:#fff; }
       .btn.grey{ background:var(--neutral-bg); color:var(--ink); }
       .btn.done-state{ background:var(--success-bg); color:var(--success-ink); pointer-events:none; }
@@ -660,7 +661,7 @@
       #scr-login.active{ display:flex; flex-direction:column; }
       .login-wrap{ flex:1; display:flex; flex-direction:column; justify-content:center; }
       .login-brand{ display:flex; flex-direction:column; align-items:center; text-align:center; margin-bottom:1.75rem; }
-      .login-logo{ width:4rem; height:4rem; border-radius:1.125rem; background:var(--accent); color:#fff; display:flex; align-items:center; justify-content:center; box-shadow:0 0.75rem 1.5rem rgba(226,67,15,.30), 0 0.125rem 0.375rem rgba(226,67,15,.22); }
+      .login-logo{ width:4.5rem; height:4.5rem; display:block; filter:drop-shadow(0 0 0.75rem rgba(212,160,36,.45)); }
       .login-wordmark{ font-size:2rem; font-weight:800; letter-spacing:-0.03em; margin-top:1rem; }
       .login-sub{ font-size:0.9375rem; font-weight:500; color:var(--sec); margin-top:0.25rem; }
       .login-card{ padding:1.25rem; }
@@ -790,9 +791,7 @@
       <section class="screen active" id="scr-login" data-tab="login">
         <div class="login-wrap">
           <div class="login-brand">
-            <div class="login-logo">
-              <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12.5l5 5 10-11"/></svg>
-            </div>
+            <img class="login-logo" src="logo-transparent.png" alt="Ouroboros" />
             <h1 class="login-wordmark">Ouroboros</h1>
             <p class="login-sub">Ouroboros Art Hub</p>
           </div>
