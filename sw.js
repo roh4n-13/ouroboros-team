@@ -14,8 +14,10 @@
  */
 
 /* Bumped v5 -> v6 with the My Work log (2026-12-10): the new
-   index.html must replace the cached shell on installed phones. */
-const CACHE = 'ouroboros-app-v6';
+   index.html must replace the cached shell on installed phones.
+   Bumped v6 -> v7 with leave (no balance), geofenced check-out and
+   the unified Inbox approvals (2026-12-10). */
+const CACHE = 'ouroboros-app-v7';
 const CORE = [
   './',
   'index.html',

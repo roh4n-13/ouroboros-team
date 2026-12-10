@@ -1060,7 +1060,7 @@
           </button>
           <button class="nav-row press" data-goto="leave">
             <span class="grow">Leave</span>
-            <span class="sub" id="youLeaveBal">12 left</span>
+            <span class="sub">Apply with a reason</span>
             <span class="chev"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 5.5L16 12l-6.5 6.5"/></svg></span>
           </button>
           <button class="nav-row press" data-goto="work">
@@ -1170,6 +1170,11 @@
         <div id="checkinReqWrap" style="display:none;">
           <p class="section-label">Check-in requests</p>
           <div id="checkinReqList"></div>
+        </div>
+
+        <div id="checkoutReqWrap" style="display:none;">
+          <p class="section-label">Check-out requests</p>
+          <div id="checkoutReqList"></div>
         </div>
 
         <div id="geofenceWrap" style="display:none;">
@@ -1334,12 +1339,7 @@
         </button>
         <h1 class="screen-title">Leave</h1>
 
-        <div class="card" style="margin-top:1.125rem;">
-          <p class="sub" style="font-size:0.875rem;">Your leave balance · <span id="leaveYearCap"></span></p>
-          <p style="margin-top:0.125rem;"><span id="leaveLeft" style="font-size:2.125rem; font-weight:800; letter-spacing:-0.03em;">12</span> <span class="sub" style="font-size:0.9375rem;">of 12 days left</span></p>
-          <div class="bar"><i id="leaveBar" style="width:100%;"></i></div>
-          <p class="sub" id="leaveBalSub" style="margin-top:0.625rem;">0 days used</p>
-        </div>
+        <p class="sub" style="margin-top:1.125rem;">Leave counts only after your Manager approves it. Add a reason when you apply.</p>
 
         <button class="btn accent" id="leaveReqBtn" style="margin-top:0.75rem;">Request leave</button>
 
@@ -1769,6 +1769,20 @@
         </div>
       </div>
 
+      <!-- ================= CHECK-OUT REQUEST SHEET ================= -->
+      <div class="picker-wrap" id="checkoutReqWrapSheet">
+        <div class="picker-backdrop" id="checkoutReqBackdrop"></div>
+        <div class="picker" role="dialog" aria-label="Request check-out">
+          <div class="grabber"></div>
+          <p class="picker-title">Request check-out</p>
+          <p class="move-hint" id="checkoutReqHint"></p>
+          <p class="due-sec-label">Why are you checking out from outside the centre?</p>
+          <div class="login-field"><input id="checkoutReqNote" type="text" placeholder="Why are you checking out from outside?" autocomplete="off" /></div>
+          <button class="btn accent" id="checkoutReqSubmit" style="margin-top:1rem;">Send request for approval</button>
+          <button class="picker-cancel" id="checkoutReqCancel">Cancel</button>
+        </div>
+      </div>
+
       <!-- ================= NOTIFICATION PERMISSION (first sign-in) ================= -->
       <div class="picker-wrap" id="pushAskWrap">
         <div class="picker-backdrop" id="pushAskBackdrop"></div>
@@ -1914,6 +1928,7 @@
       var mySnoozes = {}, nudgedMap = {}, remindedTaskIds = {};
       var fixReqByAtt = {}, attHistRows = [];
       var checkinRequests = [];
+      var checkoutRequests = [];
       var workLogs = []; /* self-task log rows, rebuilt by loadAll */
       var centreSettings = null;
       /* Geofence fallback (used until centre_settings loads, or if
@@ -1963,6 +1978,7 @@
             if (extra && extra.leave_request_id) r.leave_request_id = extra.leave_request_id;
             if (extra && extra.fix_request_id) r.fix_request_id = extra.fix_request_id;
             if (extra && extra.checkin_request_id) r.checkin_request_id = extra.checkin_request_id;
+            if (extra && extra.checkout_request_id) r.checkout_request_id = extra.checkout_request_id;
             rows.push(r);
           });
           if (rows.length) await sb.from("notifications").insert(rows);
@@ -2054,12 +2070,13 @@
           sb.from("activity_log").select("id,task_id,actor_id,action,detail,created_at").order("created_at", { ascending:false }).limit(1000),
           sb.from("attendance").select("id,user_id,organisation_id,team_id,work_date,check_in_at,check_out_at").order("work_date", { ascending:false }).limit(2000),
           sb.from("leave_requests").select("id,user_id,team_id,date_from,date_to,type,reason,status,decided_by,reject_reason,decided_at,created_at").order("created_at", { ascending:false }),
-          sb.from("notifications").select("id,user_id,kind,task_id,leave_request_id,fix_request_id,checkin_request_id,message,is_read,created_at").eq("user_id", currentUser.id).order("created_at", { ascending:false }).limit(100),
+          sb.from("notifications").select("id,user_id,kind,task_id,leave_request_id,fix_request_id,checkin_request_id,checkout_request_id,message,is_read,created_at").eq("user_id", currentUser.id).order("created_at", { ascending:false }).limit(100),
           sb.from("task_snoozes").select("id,user_id,task_id,snoozed_until,created_at"),
           sb.from("attendance_fix_requests").select("id,attendance_id,requested_by,status,resolved_by,resolved_at,created_at").order("created_at", { ascending:false }),
           sb.from("checkin_requests").select("id,user_id,team_id,work_date,status,note,latitude,longitude,distance_m,accuracy_m,requested_at,decided_by,decided_at,created_at").order("created_at", { ascending:false }),
           sb.from("centre_settings").select("id,name,address,lat,lng,radius_m").limit(1),
-          sb.from("work_logs").select("id,user_id,team_id,title,description,created_at").order("created_at", { ascending:false })
+          sb.from("work_logs").select("id,user_id,team_id,title,description,created_at").order("created_at", { ascending:false }),
+          sb.from("checkout_requests").select("id,user_id,team_id,work_date,status,note,latitude,longitude,distance_m,accuracy_m,requested_at,decided_by,decided_at,created_at").order("created_at", { ascending:false })
         ]);
         if (seq !== loadSeq) return;
         var teamRows = rowsOf(res[0]), profRows = rowsOf(res[1]);
@@ -2067,7 +2084,7 @@
         var checkRows = rowsOf(res[4]), actRows = rowsOf(res[5]);
         var attRows = rowsOf(res[6]), leaveRows = rowsOf(res[7]);
         var notifRows = rowsOf(res[8]), snoozeRows = rowsOf(res[9]), fixRows = rowsOf(res[10]);
-        var checkinRows = rowsOf(res[11]), centreRows = rowsOf(res[12]), workLogRows = rowsOf(res[13]);
+        var checkinRows = rowsOf(res[11]), centreRows = rowsOf(res[12]), workLogRows = rowsOf(res[13]), checkoutRows = rowsOf(res[14]);
         allTeams = teamRows;
         teamsById = {};
         teamRows.forEach(function(tm){ teamsById[tm.id] = tm; });
@@ -2145,6 +2162,11 @@
           var p = profilesById[w.user_id] || null;
           return { id:w.id, userId:w.user_id, name: p ? p.name : "", team: p ? (p.teamName || "Admin") : "", teamKey: p ? p.teamKey : null, title:w.title, description:w.description || "", createdAt:w.created_at };
         });
+        checkoutRequests = checkoutRows.map(function(cr){
+          var p = profilesById[cr.user_id] || null;
+          var d = cr.decided_by ? profilesById[cr.decided_by] : null;
+          return { id:cr.id, userId:cr.user_id, name: p ? p.name : "", phone: p ? p.phone : "", team: p ? (p.teamName || "Admin") : "", teamKey: p ? p.teamKey : null, teamId:cr.team_id, workDate:cr.work_date, status:cr.status, note:cr.note || "", lat:cr.latitude, lng:cr.longitude, distanceM:cr.distance_m, accuracyM:cr.accuracy_m, requestedAt:cr.requested_at, decidedBy: d ? d.name : "", decidedAt:cr.decided_at };
+        });
         centreSettings = null;
         if (centreRows.length){
           var cs = centreRows[0];
@@ -2182,6 +2204,7 @@
         renderTodayAttendance();
         renderAttHistory();
         renderCheckinRequests();
+        renderCheckoutRequests();
         renderWorkLogs();
         renderGeofenceAdmin();
         renderLeave();
@@ -2207,7 +2230,7 @@
         if (!sb) return;
         if (rtChannel){ try{ sb.removeChannel(rtChannel); }catch(e){} rtChannel = null; }
         var ch = sb.channel("teamtask-live");
-        ["tasks", "submissions", "attendance", "notifications", "profiles", "teams", "task_checklist_items", "leave_requests", "attendance_fix_requests", "activity_log", "task_snoozes", "checkin_requests", "centre_settings", "work_logs"].forEach(function(tbl){
+        ["tasks", "submissions", "attendance", "notifications", "profiles", "teams", "task_checklist_items", "leave_requests", "attendance_fix_requests", "activity_log", "task_snoozes", "checkin_requests", "checkout_requests", "centre_settings", "work_logs"].forEach(function(tbl){
           ch.on("postgres_changes", { event:"*", schema:"public", table:tbl }, function(){ scheduleReload(); });
         });
         ch.subscribe();
@@ -2269,7 +2292,7 @@
         }catch(e){ var d = new Date(ts); return d.getHours() * 60 + d.getMinutes(); }
       }
       function kindLabel(kind){
-        var map = { assigned:"Task assigned", submitted:"Approval requested", approved:"Approved", rejected:"Rejected", nudge:"Nudge", overdue:"Reminder", leave_requested:"Leave requested", leave_approved:"Leave approved", leave_rejected:"Leave rejected", fix_requested:"Fix requested", fix_resolved:"Fix resolved", deadline:"Due date", due_reminder:"Due soon", checkin_requested:"Check-in requested", checkin_approved:"Check-in approved", checkin_rejected:"Check-in rejected" };
+        var map = { assigned:"Task assigned", submitted:"Approval requested", approved:"Approved", rejected:"Rejected", nudge:"Nudge", overdue:"Reminder", leave_requested:"Leave requested", leave_approved:"Leave approved", leave_rejected:"Leave rejected", fix_requested:"Fix requested", fix_resolved:"Fix resolved", deadline:"Due date", due_reminder:"Due soon", checkin_requested:"Check-in requested", checkin_approved:"Check-in approved", checkin_rejected:"Check-in rejected", checkout_requested:"Check-out requested", checkout_approved:"Check-out approved", checkout_rejected:"Check-out rejected" };
         return map[kind] || "";
       }
       function buildAcct(prof, team){
@@ -2434,8 +2457,6 @@
           var el = document.getElementById(id);
           if (el) el.textContent = my;
         });
-        var ly = document.getElementById("leaveYearCap");
-        if (ly) ly.textContent = rt.y;
         var dl = document.getElementById("repMemberDaysLabel");
         if (dl) dl.textContent = "Days · " + MONTHS_FULL[rt.m] + " " + rt.y;
       }
@@ -3238,6 +3259,7 @@
       });
       $("#startTaskBtn").addEventListener("click", async function(){
         if (guardTap(this)) return;
+        if (needCheckin()) return;
         var t = taskById(currentDetailId);
         if (!t || t.started || t.done) return;
         try{
@@ -3290,6 +3312,7 @@
           b.className = "check-row" + (item.done ? " done" : "");
           b.innerHTML = '<span class="box">' + CHECK_ITEM_SVG + '</span><span class="check-txt">' + esc(item.text) + '</span>';
           b.addEventListener("click", async function(){
+            if (needCheckin()) return;
             var next = !item.done;
             try{
               var err = (await sb.from("task_checklist_items").update({ is_done:next }).eq("id", item.id)).error;
@@ -4046,6 +4069,21 @@
         return attStateByPhone[phone];
       }
       function attState(){ return attStateFor(currentUser.phone); }
+      /* Tasks after check-in: a Member may work on / submit an
+         assigned task only after checking in today. Uses the existing
+         attendance state (attState) — no new table. Admins and
+         Managers are not gated. */
+      function checkedInToday(){
+        var st = attState();
+        return st.status === "in" || st.status === "out";
+      }
+      function needCheckin(){
+        if (role === "member" && !checkedInToday()){
+          toast("Check in first — you can work on tasks only after today's check-in");
+          return true;
+        }
+        return false;
+      }
       function renderAttendance(){
         var st = attState();
         var big = $("#attBig");
@@ -4081,10 +4119,20 @@
         var fb = $("#fixBtn");
         var fTitle = $("#fixCardTitle");
         var freq = missed ? fixReqByAtt[missed.id] : null;
+        /* a pending check-out request for that day already covers it —
+           don't offer a second fix path for the same day */
+        var coPending = null;
+        if (missed){
+          checkoutRequests.forEach(function(r){ if (r.userId === currentUser.id && r.workDate === missed.workDate && r.status === "pending") coPending = r; });
+        }
         if (!missed){
           if (fTitle) fTitle.textContent = "No missed check-outs";
           $("#fixCardSub").textContent = "Nothing to fix";
           fb.style.display = "none";
+        } else if (coPending){
+          fb.style.display = "none";
+          if (fTitle) fTitle.textContent = "Check-out requested";
+          $("#fixCardSub").textContent = "Waiting for approval · " + dateLabel(missed.workDate);
         } else {
           fb.style.display = "";
           if (fTitle) fTitle.textContent = "Missed check-out";
@@ -4137,11 +4185,17 @@
         await loadAll();
         toast("Checked in at " + fmtTimeIST(new Date().toISOString()));
       }
+      async function doSelfCheckOut(){
+        var today = todayIST();
+        var upd = await sb.from("attendance").update({ check_out_at:new Date().toISOString() }).eq("user_id", currentUser.id).eq("work_date", today).is("check_out_at", null);
+        if (upd.error) throw upd.error;
+        await loadAll();
+        toast("Checked out at " + fmtTimeIST(new Date().toISOString()));
+      }
       $("#checkoutBtn").addEventListener("click", async function(){
         if (guardTap(this)) return;
         var st = attState();
         if (st.status === "out") return;
-        var today = todayIST();
         try{
           if (st.status === "none"){
             /* Geofenced check-in: inside the centre area → check in
@@ -4159,10 +4213,22 @@
               openCheckinReq(pos.error, null, pos);
             }
           } else {
-            var upd = await sb.from("attendance").update({ check_out_at:new Date().toISOString() }).eq("user_id", currentUser.id).eq("work_date", today).is("check_out_at", null);
-            if (upd.error) throw upd.error;
-            await loadAll();
-            toast("Checked out at " + fmtTimeIST(new Date().toISOString()));
+            /* Geofenced check-out, mirroring check-in: inside the
+               centre area → check out directly. Outside (or the
+               location cannot be read) → request flow; a Manager
+               (own team) or an Admin approves it, and only then is
+               the check-out recorded. Admins/Managers checking
+               others out from Who's Here bypass this (their
+               check_out_for RPC is the override path). */
+            var geo2 = centreGeo();
+            var pos2 = await getPosition();
+            if (!pos2.error){
+              var d2 = distM(pos2.lat, pos2.lng, geo2.lat, geo2.lng);
+              if (d2 <= geo2.radiusM){ await doSelfCheckOut(); return; }
+              openCheckoutReq("outside", d2, pos2);
+            } else {
+              openCheckoutReq(pos2.error, null, pos2);
+            }
           }
         }catch(e){ toast("Couldn't save attendance — try again"); }
       });
@@ -4223,6 +4289,53 @@
           toast("Request sent — the Admin will check you in");
         }catch(e){
           if (e && e.code === "23505") toast("Request already sent — waiting for Admin");
+          else toast("Couldn't send the request — try again");
+        }
+      });
+
+      /* ---------------- Check-out request sheet ----------------
+         Opened when self check-out is outside the geofence (or the
+         location could not be read). The member sends a request with
+         the reason; a Manager (own team) or an Admin approves it,
+         and only then is the check-out recorded (at the request
+         time, via the approve RPC). */
+      var checkoutReqCtx = null;
+      var checkoutReqWrapSheet = $("#checkoutReqWrapSheet");
+      function openCheckoutReq(reason, distanceM, pos){
+        /* One pending request per day: if one is already waiting,
+           say so instead of opening a second sheet. */
+        var today = todayIST();
+        var existing = null;
+        checkoutRequests.forEach(function(r){ if (r.userId === currentUser.id && r.workDate === today && r.status === "pending") existing = r; });
+        if (existing){ toast("Check-out request already sent — waiting for approval"); return; }
+        var geo = centreGeo();
+        var hint;
+        if (reason === "outside") hint = "You're " + distanceM + " m from the centre (area: " + geo.radiusM + " m). Send a request with the reason — your Manager will approve the check-out.";
+        else if (reason === "denied") hint = "Location access is off, so your position couldn't be checked. Send a request with the reason — your Manager will approve the check-out.";
+        else hint = "Your location couldn't be read. Send a request with the reason — your Manager will approve the check-out.";
+        $("#checkoutReqHint").textContent = hint;
+        $("#checkoutReqNote").value = reason === "denied" ? "I am checking out but my location access is off" : reason === "outside" ? "I am checking out from outside the centre area" : "I am checking out but my location couldn't be read";
+        checkoutReqCtx = { lat: pos && pos.lat ? pos.lat : null, lng: pos && pos.lng ? pos.lng : null, distanceM: distanceM, accuracyM: pos && pos.accuracy ? pos.accuracy : null };
+        showPickerWrap(checkoutReqWrapSheet);
+        pushSheet("checkoutreq");
+      }
+      function closeCheckoutReq(){ hidePickerWrap(checkoutReqWrapSheet); }
+      attachSheetDrag(checkoutReqWrapSheet, function(){ requestCloseSheet("checkoutreq", closeCheckoutReq); });
+      $("#checkoutReqCancel").addEventListener("click", function(){ requestCloseSheet("checkoutreq", closeCheckoutReq); });
+      $("#checkoutReqBackdrop").addEventListener("click", function(){ requestCloseSheet("checkoutreq", closeCheckoutReq); });
+      $("#checkoutReqSubmit").addEventListener("click", async function(){
+        if (guardTap(this)) return;
+        var note = $("#checkoutReqNote").value.trim() || "I am checking out from outside the centre area";
+        try{
+          var ctx = checkoutReqCtx || {};
+          var ins = await sb.from("checkout_requests").insert({ user_id:currentUser.id, team_id:currentUser.teamId || null, work_date:todayIST(), status:"pending", note:note, latitude:ctx.lat || null, longitude:ctx.lng || null, distance_m:ctx.distanceM || null, accuracy_m:ctx.accuracyM || null }).select("id").single();
+          if (ins.error) throw ins.error;
+          await notifyUsers(approverIdsForTeam(currentUser.teamId), "checkout_requested", currentUser.name + " asked for a check-out (outside the centre area)", { checkout_request_id:ins.data.id });
+          requestCloseSheet("checkoutreq", closeCheckoutReq);
+          await loadAll();
+          toast("Request sent — your Manager will approve the check-out");
+        }catch(e){
+          if (e && e.code === "23505") toast("Check-out request already sent — waiting for approval");
           else toast("Couldn't send the request — try again");
         }
       });
@@ -4307,6 +4420,102 @@
             var statusTxt = r.status === "approved" ? "Approved" : r.status === "rejected" ? "Rejected" : "Pending";
             var sub = statusTxt + (r.status !== "pending" && r.decidedBy ? " by " + esc(r.decidedBy) : "") + " · " + esc(r.workDate);
             row.innerHTML = '<span class="grow"><span class="row-title" style="display:block;">Check-in request · ' + esc(r.workDate) + '</span>' +
+              '<span class="sub" style="display:block;">' + sub + '</span></span>';
+            list.appendChild(row);
+          });
+          return;
+        }
+        wrap.style.display = "none";
+      }
+
+      /* ---------------- Check-out requests (Attendance screen) ----------------
+         Admin: pending queue (all teams) with Approve / Reject, plus
+         today's decided requests. Manager: own team's pending queue.
+         Member: their own requests and outcomes. Approval records
+         the check-out at the request time (approve RPC). */
+      function renderCheckoutRequests(){
+        var wrap = $("#checkoutReqWrap");
+        var list = $("#checkoutReqList");
+        if (!wrap || !list) return;
+        var today = todayIST();
+        if (role === "admin" || role === "manager"){
+          var queue = checkoutRequests.filter(function(r){
+            if (r.status !== "pending" || r.userId === currentUser.id) return false;
+            if (role === "admin") return true;
+            return r.teamKey === currentUser.teamKey;
+          });
+          var decidedToday = checkoutRequests.filter(function(r){
+            if (r.status === "pending" || r.workDate !== today) return false;
+            if (role === "admin") return true;
+            return r.teamKey === currentUser.teamKey;
+          });
+          if (!queue.length && !decidedToday.length){ wrap.style.display = "none"; return; }
+          wrap.style.display = "";
+          list.innerHTML = "";
+          queue.forEach(function(r){
+            var acct = rosterByName(r.name);
+            var card = document.createElement("div");
+            card.className = "card";
+            card.style.marginTop = "0.75rem";
+            card.setAttribute("data-stag", "");
+            var dist = (r.distanceM !== null && r.distanceM !== undefined) ? r.distanceM + " m from centre" : "Location not available";
+            card.innerHTML =
+              '<div style="display:flex; gap:0.75rem; align-items:center;">' +
+                '<div class="avatar lg" style="background:' + (acct ? acct.color : "var(--ink)") + ';">' + esc(initialsOf(r.name)) + '</div>' +
+                '<div class="grow" style="flex:1; min-width:0;">' +
+                  '<p class="row-title">' + esc(r.name) + ' · ' + esc(r.team || "") + '</p>' +
+                  '<p class="sub">Check-out request · ' + esc(dist) + ' · ' + esc(r.requestedAt ? relTime(r.requestedAt) : "") + '</p>' +
+                  '<p class="sub">' + esc(r.note) + '</p>' +
+                '</div>' +
+              '</div>' +
+              '<div class="btn-row">' +
+                '<button class="btn accent" data-co="approve">Approve — check out</button>' +
+                '<button class="btn grey" data-co="reject" style="color:var(--danger-ink);">Reject</button>' +
+              '</div>';
+            card.querySelector('[data-co="approve"]').addEventListener("click", async function(){
+              if (guardTap(this)) return;
+              try{
+                var res = await sb.rpc("approve_checkout_request", { p_request_id:r.id });
+                if (res.error) throw res.error;
+                await notifyUsers([r.userId], "checkout_approved", "Your check-out request was approved — you're checked out", { checkout_request_id:r.id });
+                await loadAll();
+                toast("Checked out — " + r.name);
+              }catch(e){ toast("Couldn't approve — try again"); }
+            });
+            card.querySelector('[data-co="reject"]').addEventListener("click", async function(){
+              if (guardTap(this)) return;
+              try{
+                var res2 = await sb.rpc("reject_checkout_request", { p_request_id:r.id });
+                if (res2.error) throw res2.error;
+                await notifyUsers([r.userId], "checkout_rejected", "Your check-out request was rejected", { checkout_request_id:r.id });
+                await loadAll();
+                toast("Request rejected — " + r.name);
+              }catch(e){ toast("Couldn't reject — try again"); }
+            });
+            list.appendChild(card);
+          });
+          decidedToday.forEach(function(r){
+            var row = document.createElement("div");
+            row.className = "list-row";
+            row.style.cursor = "default";
+            row.innerHTML = '<span class="grow"><span class="row-title" style="display:block;">' + esc(r.name) + ' — check-out ' + esc(r.status) + '</span>' +
+              '<span class="sub" style="display:block;">' + esc(r.decidedBy ? "by " + r.decidedBy : "") + '</span></span>';
+            list.appendChild(row);
+          });
+          return;
+        }
+        if (role === "member"){
+          var mine = checkoutRequests.filter(function(r){ return r.userId === currentUser.id; });
+          if (!mine.length){ wrap.style.display = "none"; return; }
+          wrap.style.display = "";
+          list.innerHTML = "";
+          mine.slice(0, 5).forEach(function(r){
+            var row = document.createElement("div");
+            row.className = "list-row";
+            row.style.cursor = "default";
+            var statusTxt = r.status === "approved" ? "Approved" : r.status === "rejected" ? "Rejected" : "Pending";
+            var sub = statusTxt + (r.status !== "pending" && r.decidedBy ? " by " + esc(r.decidedBy) : "") + " · " + esc(r.workDate);
+            row.innerHTML = '<span class="grow"><span class="row-title" style="display:block;">Check-out request · ' + esc(r.workDate) + '</span>' +
               '<span class="sub" style="display:block;">' + sub + '</span></span>';
             list.appendChild(row);
           });
@@ -4692,15 +4901,17 @@
       }
 
       /* ---------------- Leave + Monthly report ----------------
-         Leave balance is 12 days a year. Only APPROVED requests count
-         against it — a Pending one changes nothing until it is
-         approved. Approval routing: a Manager approves their own
-         team's requests, the Admin approves any team's (including a
-         manager's own request, and any team whose manager is away);
-         nobody ever approves their own request. The Monthly report is
-         computed from the very same data as Attendance History
-         (real attendance rows + approved leave), so the two can
-         never disagree: every day is Present, On leave, or Absent. */
+         No leave balance: there is no yearly allowance to show or
+         enforce — a member applies with a reason, and the leave
+         counts only after it is APPROVED. A Pending one changes
+         nothing until it is approved. Approval routing: a Manager
+         approves their own team's requests, the Admin approves any
+         team's (including a manager's own request, and any team
+         whose manager is away); nobody ever approves their own
+         request. The Monthly report is computed from the very same
+         data as Attendance History (real attendance rows + approved
+         leave), so the two can never disagree: every day is Present,
+         On leave, or Absent. */
       function dstr(y, m, d){
         return y + "-" + (m + 1 < 10 ? "0" : "") + (m + 1) + "-" + (d < 10 ? "0" : "") + d;
       }
@@ -4718,8 +4929,9 @@
         return Math.round((new Date(b.y, b.m, b.d) - new Date(a.y, a.m, a.d)) / 86400000) + 1;
       }
       var leaveRequests = []; /* Seeded leave removed (S-6): leave_requests starts empty. */
-      /* Balance is 12 days per calendar year (O-9); only APPROVED
-         requests count, clipped to the current year. No carryover. */
+      /* Approved leave days in the current calendar year, clipped
+         to the year. Used only for the member report's history line
+         ("Leave · N days used") — there is no balance anywhere. */
       function leaveUsed(name){
         var prof = profilesByName[name];
         if (!prof) return 0;
@@ -4735,7 +4947,6 @@
         });
         return n;
       }
-      function leaveLeft(name){ return 12 - leaveUsed(name); }
       function approvedLeaveReq(name, ds){
         var found = null;
         leaveRequests.forEach(function(r){
@@ -4980,7 +5191,6 @@
           '<span class="sep">·</span>' +
           repCount("a", "Absent", rep.absent.length) +
           '</div>' +
-          '<p class="sub" style="margin-top:0.5rem;">Leave balance · ' + leaveLeft(name) + ' of 12 left</p>' +
           '</div></div>';
         var days = $("#repMemberDays");
         days.innerHTML = "";
@@ -5020,14 +5230,6 @@
       }
       function renderLeave(){
         var me = persona();
-        var left = leaveLeft(me.name);
-        $("#leaveLeft").textContent = left;
-        $("#leaveBar").style.width = Math.max(0, Math.round(left / 12 * 100)) + "%";
-        var used = leaveUsed(me.name), pendDays = 0;
-        leaveRequests.forEach(function(r){ if (r.name === me.name && r.status === "pending") pendDays += reqDays(r); });
-        $("#leaveBalSub").textContent = used + (used === 1 ? " day" : " days") + " used" + (pendDays ? " · " + pendDays + " pending approval" : "");
-        var yb = $("#youLeaveBal");
-        if (yb) yb.textContent = left + " left";
         /* my own requests */
         var mw = $("#leaveMine");
         mw.innerHTML = "";
@@ -5060,7 +5262,6 @@
         ql.innerHTML = "";
         queue.forEach(function(r, idx){
           var acct = rosterByName(r.name);
-          var balNow = leaveLeft(r.name);
           var card = document.createElement("div");
           card.className = "card";
           if (idx > 0) card.style.marginTop = "0.75rem";
@@ -5072,7 +5273,6 @@
                 '<p class="row-title">' + esc(r.name) + ' · ' + esc(r.team) + '</p>' +
                 '<p class="sub">' + esc(leaveTitle(r)) + ' · ' + esc(r.type) + '</p>' +
                 '<p class="sub">' + esc(r.reason) + '</p>' +
-                '<p class="sub">Balance: ' + balNow + ' of 12 left · ' + (balNow - reqDays(r)) + ' after approval</p>' +
               '</div>' +
             '</div>' +
             '<div class="btn-row">' +
@@ -5081,7 +5281,6 @@
             '</div>';
           card.querySelector('[data-lv="approve"]').addEventListener("click", async function(){
             if (guardTap(this)) return;
-            if (reqDays(r) > leaveLeft(r.name)){ toast("Only " + leaveLeft(r.name) + (leaveLeft(r.name) === 1 ? " day" : " days") + " left for " + r.name); return; }
             try{
               var e1 = (await sb.from("leave_requests").update({ status:"approved", decided_by:currentUser.id, decided_at:new Date().toISOString() }).eq("id", r.id).eq("status", "pending")).error;
               if (e1) throw e1;
@@ -5110,7 +5309,7 @@
           decided.forEach(function(r){
             var sub = r.status === "rejected" && r.rejectReason
               ? esc(r.type) + " · Rejected — " + esc(r.rejectReason)
-              : esc(r.type) + " · by " + esc(r.decidedBy || "—") + " · Balance now: " + leaveLeft(r.name) + " of 12 left";
+              : esc(r.type) + " · by " + esc(r.decidedBy || "—");
             var row = document.createElement("div");
             row.className = "list-row";
             row.style.cursor = "default";
@@ -5164,11 +5363,6 @@
           return r.userId === currentUser.id && (r.status === "pending" || r.status === "approved") && r.from <= lvTo && lvFrom <= r.to;
         });
         if (clash){ toast("These dates overlap an existing request"); return; }
-        /* balance: only APPROVED leave counts, so a request bigger
-           than what's left can never be approved into the negative */
-        var reqN = reqDays({ from:lvFrom, to:lvTo });
-        var leftN = leaveLeft(currentUser.name);
-        if (reqN > leftN){ toast("Only " + leftN + (leftN === 1 ? " day" : " days") + " of leave left"); return; }
         try{
           var ins = await sb.from("leave_requests").insert({ user_id:currentUser.id, team_id:currentUser.teamId || null, date_from:lvFrom, date_to:lvTo, type:lvType, reason:reason, status:"pending" }).select("id").single();
           if (ins.error) throw ins.error;
@@ -5604,14 +5798,157 @@
         card.querySelector('[data-act="review"]').addEventListener("click", function(){ openDetail(t.id); });
         return card;
       }
+      /* ---- Inbox approval cards for leave / check-in / check-out ----
+         Same Approve / Reject as their own screens' queues, so every
+         approval request lands in the Inbox Approvals section. */
+      function pendingLeaveApprovals(){
+        return leaveRequests.filter(function(r){
+          if (r.status !== "pending" || r.name === persona().name) return false;
+          if (role === "admin") return true;
+          if (role === "manager") return r.teamKey === currentUser.teamKey;
+          return false;
+        });
+      }
+      function pendingCheckinApprovals(){
+        /* check-in requests are Admin-only decisions */
+        if (role !== "admin") return [];
+        return checkinRequests.filter(function(r){ return r.status === "pending" && r.userId !== currentUser.id; });
+      }
+      function pendingCheckoutApprovals(){
+        return checkoutRequests.filter(function(r){
+          if (r.status !== "pending" || r.userId === currentUser.id) return false;
+          if (role === "admin") return true;
+          if (role === "manager") return r.teamKey === currentUser.teamKey;
+          return false;
+        });
+      }
+      function leaveApprovalCard(r, idx){
+        var card = document.createElement("div");
+        card.className = "card";
+        card.setAttribute("data-kind", "approvals");
+        if (idx > 0) card.style.marginTop = "0.75rem";
+        var acct = rosterByName(r.name);
+        card.innerHTML =
+          '<div style="display:flex; gap:0.75rem; align-items:center;">' +
+            '<div class="avatar lg" style="background:' + (acct ? acct.color : "var(--ink)") + ';">' + esc(initialsOf(r.name)) + '</div>' +
+            '<div class="grow" style="flex:1; min-width:0;">' +
+              '<p class="row-title">' + esc(r.name) + ' asked for leave</p>' +
+              '<p class="sub">' + esc(leaveTitle(r)) + ' · ' + esc(r.type) + ' · ' + esc(r.team) + '</p>' +
+              '<p class="sub">' + esc(r.reason) + '</p>' +
+            '</div>' +
+          '</div>' +
+          '<div class="btn-row">' +
+            '<button class="btn accent" data-lv="approve">Approve</button>' +
+            '<button class="btn grey" data-lv="reject" style="color:var(--danger-ink);">Reject</button>' +
+          '</div>';
+        card.querySelector('[data-lv="approve"]').addEventListener("click", async function(){
+          if (guardTap(this)) return;
+          try{
+            var e1 = (await sb.from("leave_requests").update({ status:"approved", decided_by:currentUser.id, decided_at:new Date().toISOString() }).eq("id", r.id).eq("status", "pending")).error;
+            if (e1) throw e1;
+            await notifyUsers([r.userId], "leave_approved", "Your leave " + leaveTitle(r) + " was approved", { leave_request_id:r.id });
+            await loadAll();
+            toast("Leave approved — " + r.name);
+          }catch(e){ toast("Couldn't approve — try again"); }
+        });
+        card.querySelector('[data-lv="reject"]').addEventListener("click", function(){ openLeaveReject(r.id); });
+        return card;
+      }
+      function checkinApprovalCard(r, idx){
+        var card = document.createElement("div");
+        card.className = "card";
+        card.setAttribute("data-kind", "approvals");
+        if (idx > 0) card.style.marginTop = "0.75rem";
+        var acct = rosterByName(r.name);
+        var dist = (r.distanceM !== null && r.distanceM !== undefined) ? r.distanceM + " m from centre" : "Location not available";
+        card.innerHTML =
+          '<div style="display:flex; gap:0.75rem; align-items:center;">' +
+            '<div class="avatar lg" style="background:' + (acct ? acct.color : "var(--ink)") + ';">' + esc(initialsOf(r.name)) + '</div>' +
+            '<div class="grow" style="flex:1; min-width:0;">' +
+              '<p class="row-title">' + esc(r.name) + ' asked for a check-in</p>' +
+              '<p class="sub">' + esc(dist) + ' · ' + esc(r.requestedAt ? relTime(r.requestedAt) : "") + ' · ' + esc(r.team || "") + '</p>' +
+              '<p class="sub">' + esc(r.note) + '</p>' +
+            '</div>' +
+          '</div>' +
+          '<div class="btn-row">' +
+            '<button class="btn accent" data-cr="approve">Approve — check in</button>' +
+            '<button class="btn grey" data-cr="reject" style="color:var(--danger-ink);">Reject</button>' +
+          '</div>';
+        card.querySelector('[data-cr="approve"]').addEventListener("click", async function(){
+          if (guardTap(this)) return;
+          try{
+            var res = await sb.rpc("approve_checkin_request", { p_request_id:r.id });
+            if (res.error) throw res.error;
+            await notifyUsers([r.userId], "checkin_approved", "Your check-in request was approved — you're checked in", { checkin_request_id:r.id });
+            await loadAll();
+            toast("Checked in — " + r.name);
+          }catch(e){ toast("Couldn't approve — try again"); }
+        });
+        card.querySelector('[data-cr="reject"]').addEventListener("click", async function(){
+          if (guardTap(this)) return;
+          try{
+            var res2 = await sb.rpc("reject_checkin_request", { p_request_id:r.id });
+            if (res2.error) throw res2.error;
+            await notifyUsers([r.userId], "checkin_rejected", "Your check-in request was rejected", { checkin_request_id:r.id });
+            await loadAll();
+            toast("Request rejected — " + r.name);
+          }catch(e){ toast("Couldn't reject — try again"); }
+        });
+        return card;
+      }
+      function checkoutApprovalCard(r, idx){
+        var card = document.createElement("div");
+        card.className = "card";
+        card.setAttribute("data-kind", "approvals");
+        if (idx > 0) card.style.marginTop = "0.75rem";
+        var acct = rosterByName(r.name);
+        var dist = (r.distanceM !== null && r.distanceM !== undefined) ? r.distanceM + " m from centre" : "Location not available";
+        card.innerHTML =
+          '<div style="display:flex; gap:0.75rem; align-items:center;">' +
+            '<div class="avatar lg" style="background:' + (acct ? acct.color : "var(--ink)") + ';">' + esc(initialsOf(r.name)) + '</div>' +
+            '<div class="grow" style="flex:1; min-width:0;">' +
+              '<p class="row-title">' + esc(r.name) + ' asked for a check-out</p>' +
+              '<p class="sub">' + esc(dist) + ' · ' + esc(r.requestedAt ? relTime(r.requestedAt) : "") + ' · ' + esc(r.team || "") + '</p>' +
+              '<p class="sub">' + esc(r.note) + '</p>' +
+            '</div>' +
+          '</div>' +
+          '<div class="btn-row">' +
+            '<button class="btn accent" data-co="approve">Approve — check out</button>' +
+            '<button class="btn grey" data-co="reject" style="color:var(--danger-ink);">Reject</button>' +
+          '</div>';
+        card.querySelector('[data-co="approve"]').addEventListener("click", async function(){
+          if (guardTap(this)) return;
+          try{
+            var res = await sb.rpc("approve_checkout_request", { p_request_id:r.id });
+            if (res.error) throw res.error;
+            await notifyUsers([r.userId], "checkout_approved", "Your check-out request was approved — you're checked out", { checkout_request_id:r.id });
+            await loadAll();
+            toast("Checked out — " + r.name);
+          }catch(e){ toast("Couldn't approve — try again"); }
+        });
+        card.querySelector('[data-co="reject"]').addEventListener("click", async function(){
+          if (guardTap(this)) return;
+          try{
+            var res2 = await sb.rpc("reject_checkout_request", { p_request_id:r.id });
+            if (res2.error) throw res2.error;
+            await notifyUsers([r.userId], "checkout_rejected", "Your check-out request was rejected", { checkout_request_id:r.id });
+            await loadAll();
+            toast("Request rejected — " + r.name);
+          }catch(e){ toast("Couldn't reject — try again"); }
+        });
+        return card;
+      }
       /* The Member's inbox: his own submissions with their live status.
          A rejected one carries its reason and a way to fix it. */
       function renderMemberInbox(){
         var wrap = $("#memberInboxList");
         wrap.innerHTML = "";
         var mine = tasks.filter(function(t){ return t.assignee === currentUser.name && t.submission; });
-        if (!mine.length){
-          wrap.innerHTML = '<div class="list-row" style="cursor:default;"><div class="grow"><p class="sub">No submissions yet.</p></div></div>';
+        var myLeave = leaveRequests.filter(function(r){ return r.userId === currentUser.id; });
+        var myCi = checkinRequests.filter(function(r){ return r.userId === currentUser.id; });
+        var myCo = checkoutRequests.filter(function(r){ return r.userId === currentUser.id; });
+        if (!mine.length && !myLeave.length && !myCi.length && !myCo.length){
+          wrap.innerHTML = '<div class="list-row" style="cursor:default;"><div class="grow"><p class="sub">No submissions or requests yet.</p></div></div>';
           return;
         }
         mine.forEach(function(t, idx){
@@ -5642,6 +5979,37 @@
           }
           wrap.appendChild(item);
         });
+        /* own leave / check-in / check-out requests with live status */
+        var reqCount = mine.length;
+        function memberReqRow(title, sub, status){
+          var item = document.createElement("div");
+          if (reqCount > 0) item.style.borderTop = "0.0625rem solid var(--hair)";
+          reqCount++;
+          var chipHtml = status === "approved" ? '<span class="chip success">Approved</span>'
+            : status === "rejected" ? '<span class="chip danger">Rejected</span>'
+            : '<span class="chip accent">Waiting</span>';
+          var row = document.createElement("div");
+          row.className = "list-row";
+          row.style.cursor = "default";
+          row.innerHTML = '<div class="grow"><p class="row-title">' + esc(title) + '</p><span class="sub" style="display:block;">' + esc(sub) + '</span></div>' + chipHtml;
+          item.appendChild(row);
+          wrap.appendChild(item);
+        }
+        function reqStatusSub(r){
+          var s = r.status === "approved" ? "Approved" : r.status === "rejected" ? "Rejected" : "Pending";
+          if (r.status !== "pending" && r.decidedBy) s += " by " + r.decidedBy;
+          if (r.status === "rejected" && r.rejectReason) s += " — " + r.rejectReason;
+          return s;
+        }
+        myLeave.forEach(function(r){
+          memberReqRow("Leave · " + leaveTitle(r), reqStatusSub(r) + " · " + r.type, r.status);
+        });
+        myCi.forEach(function(r){
+          memberReqRow("Check-in request · " + r.workDate, reqStatusSub(r), r.status);
+        });
+        myCo.forEach(function(r){
+          memberReqRow("Check-out request · " + r.workDate, reqStatusSub(r), r.status);
+        });
       }
       /* Badge = unread notifications count. The Earlier feed is the
          user's notification + activity history, newest first. */
@@ -5660,18 +6028,27 @@
           var list = $("#approvalList");
           list.innerHTML = "";
           var pend = pendingApprovals();
+          var pendLv = pendingLeaveApprovals();
+          var pendCi = pendingCheckinApprovals();
+          var pendCo = pendingCheckoutApprovals();
+          var apCount = pend.length + pendLv.length + pendCi.length + pendCo.length;
           var showAp = inboxFilter === "all" || inboxFilter === "approvals";
-          if (showAp) pend.forEach(function(t, i){ list.appendChild(approvalCard(t, i)); });
+          if (showAp){
+            pend.forEach(function(t, i){ list.appendChild(approvalCard(t, i)); });
+            pendLv.forEach(function(r, i){ list.appendChild(leaveApprovalCard(r, pend.length + i)); });
+            pendCi.forEach(function(r, i){ list.appendChild(checkinApprovalCard(r, pend.length + pendLv.length + i)); });
+            pendCo.forEach(function(r, i){ list.appendChild(checkoutApprovalCard(r, pend.length + pendLv.length + pendCi.length + i)); });
+          }
           var ov = overdueTasks();
           var showOv = inboxFilter === "all" || inboxFilter === "reminders";
           var ovWrap = $("#overdueList");
           ovWrap.innerHTML = "";
           if (showOv) ov.forEach(function(t){ ovWrap.appendChild(overdueCard(t)); });
-          var hasItems = (showAp && pend.length) || (showOv && ov.length);
+          var hasItems = (showAp && apCount) || (showOv && ov.length);
           /* blank tabs read as broken — show an empty state, and keep
              the wrap visible so the note is not hidden with it */
           var emptyNote = "", emptyTarget = null;
-          if (inboxFilter === "approvals" && !pend.length){ emptyNote = "No approvals pending."; emptyTarget = list; }
+          if (inboxFilter === "approvals" && !apCount){ emptyNote = "No approvals pending."; emptyTarget = list; }
           if (inboxFilter === "reminders" && !ov.length){ emptyNote = "No reminders."; emptyTarget = ovWrap; }
           if (emptyTarget) emptyTarget.innerHTML = '<div class="card empty-note">' + emptyNote + '</div>';
           $("#inboxActionWrap").style.display = (hasItems || emptyTarget) ? "block" : "none";
@@ -5815,6 +6192,7 @@
         if (fixPhotoData) $("#fixPhotoImg").src = fixPhotoData;
       }
       function openFix(id){
+        if (needCheckin()) return;
         var t = taskById(id);
         if (!t || !t.submission || t.submission.status !== "rejected") return;
         fixTargetId = id;
@@ -5909,6 +6287,7 @@
         $("#submitSend").classList.toggle("off", req && !submitPhotoData);
       }
       function openSubmit(id){
+        if (needCheckin()) return;
         var t = taskById(id);
         if (!t) return;
         submitTargetId = id;
