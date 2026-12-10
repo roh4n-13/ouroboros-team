@@ -13,7 +13,9 @@
  *     cache-first.
  */
 
-const CACHE = 'ouroboros-app-v5';
+/* Bumped v5 -> v6 with the My Work log (2026-12-10): the new
+   index.html must replace the cached shell on installed phones. */
+const CACHE = 'ouroboros-app-v6';
 const CORE = [
   './',
   'index.html',
