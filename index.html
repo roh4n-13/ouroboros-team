@@ -2517,7 +2517,7 @@
       function motionFx(){ return motionOn && !reduced; }
       function $(s, r){ return (r||document).querySelector(s); }
       function $$(s, r){ return Array.prototype.slice.call((r||document).querySelectorAll(s)); }
-      function esc(s){ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
+      function esc(s){ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;"); }
       var DOWS_FULL = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
       /* Real date (was frozen at a fixed date in the demo). */
       /* "Today" in Asia/Kolkata, regardless of device timezone. */
@@ -2984,8 +2984,12 @@
         return t.assignee === currentUser.name;
       }
       function isMine(t){ if (currentUser && currentUser.id && t.assigneeId) return t.assigneeId === currentUser.id; return t.first === persona().first; }
-      /* Who may complete a task directly: Admin — anyone's; Manager —
-         own team's; Member — only their own. */
+      /* Who may complete a task directly from a row / home check:
+         Admin — anyone's; Manager — own team's. NOT the assignee
+         themselves: their own tasks go through Request approval
+         (see the detail screen, which already uses this rule).
+         The DB trigger tasks_update_guard enforces the same rule;
+         this only hides the button so it never fails on tap. */
       function canComplete(t){
         if (role === "admin") return true;
         if (role === "manager") return t.team === currentUser.team;
@@ -3056,7 +3060,7 @@
               '<span class="sub" style="display:block;">' + esc(t.team) + ' · ' + esc(t.assignee) + (((t.group === "today" || t.group === "upcoming") && t.dueShort) ? ' · ' + esc(t.dueShort) : '') + '</span>' +
               (rejected ? '<span class="sub" style="display:block; color:var(--danger-ink); font-weight:600;">Rejected — ' + esc(t.submission.reason || "") + '</span>' : '') + '</span>' +
               (t.done ? '<span class="chip success check-pop">Done</span>' : rejected ? '<span class="chip danger">Rejected</span>' : (t.submission && t.submission.status === "waiting") ? '<span class="chip accent">Waiting</span>' : t.started ? '<span class="chip accent">In Progress</span>' : '<span class="chip ' + t.chipKind + '">' + esc(t.chip) + '</span>') +
-              (!t.done && canComplete(t) ? '<span class="row-check" data-rowcheck role="button" aria-label="Mark ' + esc(t.title) + ' done">' + CHECK_SVG + '</span>' : '');
+              (!t.done && canComplete(t) && !isMine(t) ? '<span class="row-check" data-rowcheck role="button" aria-label="Mark ' + esc(t.title) + ' done">' + CHECK_SVG + '</span>' : '');
             var rc = btn.querySelector("[data-rowcheck]");
             if (rc) attachRowCheck(rc, t);
             btn.addEventListener("click", function(){ openDetail(t.id); });
@@ -3788,7 +3792,7 @@
           var card = document.createElement("div");
           card.className = "card next-card" + (animate ? " enter" : "");
           card.innerHTML =
-            '<button class="next-check" aria-label="Mark ' + esc(t.title) + ' done">' + CHECK_SVG + '</button>' +
+            (canComplete(t) && !isMine(t) ? '<button class="next-check" aria-label="Mark ' + esc(t.title) + ' done">' + CHECK_SVG + '</button>' : '') +
             '<button class="next-main">' +
               (meta.time ? '<span class="row-time' + (meta.danger ? ' danger' : '') + '" style="display:block;">' + meta.time + '</span>' : '') +
               '<span class="row-title" style="display:block;">' + esc(t.title) + '</span>' +
@@ -3796,7 +3800,8 @@
             '</button>' +
             '<span class="chip ' + t.chipKind + '">' + esc(t.chip) + '</span>';
           card.querySelector(".next-main").addEventListener("click", function(){ openDetail(t.id); });
-          card.querySelector(".next-check").addEventListener("click", function(){
+          var nc = card.querySelector(".next-check");
+          if (nc) nc.addEventListener("click", function(){
             var chk = this;
             if (chk.classList.contains("done")) return;
             chk.classList.add("done");
@@ -3830,7 +3835,7 @@
             '<span class="row-title" style="display:block;">' + esc(t.title) + '</span>' +
             '<span class="sub" style="display:block;">' + esc(t.team) + ' · ' + esc(t.first) + '</span></span>' +
             '<span class="chip ' + t.chipKind + '">' + esc(t.chip) + '</span>' +
-            (canComplete(t) ? '<span class="row-check" data-rowcheck role="button" aria-label="Mark ' + esc(t.title) + ' done">' + CHECK_SVG + '</span>' : '');
+            (canComplete(t) && !isMine(t) ? '<span class="row-check" data-rowcheck role="button" aria-label="Mark ' + esc(t.title) + ' done">' + CHECK_SVG + '</span>' : '');
           var rc2 = btn.querySelector("[data-rowcheck]");
           if (rc2) attachRowCheck(rc2, t);
           btn.addEventListener("click", function(){ openDetail(id); });
@@ -3974,7 +3979,7 @@
               '<span class="sub" style="display:block;">' + (t.due ? esc(t.team) + ' · ' + esc(t.due) : esc(t.team)) + '</span>' +
               (rejected ? '<span class="sub" style="display:block; color:var(--danger-ink); font-weight:600;">Rejected — ' + esc(t.submission.reason || "") + '</span>' : '') + '</span>' +
               (t.done ? '<span class="chip success check-pop">Done</span>' : rejected ? '<span class="chip danger">Rejected</span>' : (t.submission && t.submission.status === "waiting") ? '<span class="chip accent">Waiting</span>' : t.started ? '<span class="chip accent">In Progress</span>' : '<span class="chip ' + t.chipKind + '">' + esc(t.chip) + '</span>') +
-              (!t.done && canComplete(t) ? '<span class="row-check" data-rowcheck role="button" aria-label="Mark ' + esc(t.title) + ' done">' + CHECK_SVG + '</span>' : '');
+              (!t.done && canComplete(t) && !isMine(t) ? '<span class="row-check" data-rowcheck role="button" aria-label="Mark ' + esc(t.title) + ' done">' + CHECK_SVG + '</span>' : '');
             var rc = btn.querySelector("[data-rowcheck]");
             if (rc) attachRowCheck(rc, t);
             btn.addEventListener("click", function(){ openDetail(t.id); });
@@ -4168,7 +4173,7 @@
         big.setAttribute("data-cu", st.mins);
         if (prevCu !== null && prevCu !== st.mins){
           if ($("#scr-attendance").classList.contains("active")) countUp(big);
-          else big.textContent = fmtHM(prevCu);
+          else { big._cuVal = st.mins; big.textContent = st.status === "out" ? st.outBig : st.big; }
         } else {
           big.textContent = st.status === "out" ? st.outBig : st.big;
         }
@@ -8058,8 +8063,8 @@
     })();
     </script>
     <script type="module">
-      import { enablePush, disablePush } from './push.js';
-      window.TeamTaskPush = { enablePush, disablePush };
+      import { enablePush, disablePush, syncSubscription } from './push.js';
+      window.TeamTaskPush = { enablePush, disablePush, syncSubscription };
     </script>
   </body>
 </html>

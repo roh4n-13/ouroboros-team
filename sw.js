@@ -17,7 +17,7 @@
    index.html must replace the cached shell on installed phones.
    Bumped v6 -> v7 with leave (no balance), geofenced check-out and
    the unified Inbox approvals (2026-12-10). */
-const CACHE = 'ouroboros-app-v14';
+const CACHE = 'ouroboros-app-v15';
 const CORE = [
   './',
   'index.html',
@@ -145,7 +145,16 @@ self.addEventListener('pushsubscriptionchange', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const url = (event.notification.data && event.notification.data.url) || './';
+  // Only open same-origin URLs (a forged notification payload must
+  // never send the user to an external site). Fall back to './'.
+  let url = './';
+  try {
+    const raw = event.notification.data && event.notification.data.url;
+    if (typeof raw === 'string' && raw) {
+      const parsed = new URL(raw, self.location.href);
+      if (parsed.origin === self.location.origin) url = parsed.href;
+    }
+  } catch (_e) { /* malformed URL — keep './' */ }
 
   const promise = self.clients.matchAll({ type: 'window', includeUncontrolled: true })
     .then((clients) => {
