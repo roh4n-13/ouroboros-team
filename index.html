@@ -2590,7 +2590,7 @@
         try { var p = swReg.update(); if (p && p.catch) p.catch(function(){}); } catch(e){}
       }
       if ("serviceWorker" in navigator){
-        navigator.serviceWorker.register("sw.js", { scope: "./" }).then(function(reg){
+        navigator.serviceWorker.register("sw.js", { scope: "./", updateViaCache: "none" }).then(function(reg){
           swReg = reg;
           swLastCheck = Date.now();
           if (reg.waiting && navigator.serviceWorker.controller) showUpdateBanner(reg.waiting);
@@ -2601,6 +2601,15 @@
               if (nw.state === "installed" && navigator.serviceWorker.controller) showUpdateBanner(nw);
             });
           });
+          /* Force an update check on every app open, so a new
+             version is found at once instead of waiting for the
+             browser's own throttled check. */
+          try {
+            var up = reg.update();
+            if (up && up.then) up.then(function(){
+              if (reg.waiting && navigator.serviceWorker.controller) showUpdateBanner(reg.waiting);
+            }).catch(function(){});
+          } catch(e){}
         }).catch(function(){});
         navigator.serviceWorker.addEventListener("controllerchange", function(){
           if (!swUpdateTapped) return;
