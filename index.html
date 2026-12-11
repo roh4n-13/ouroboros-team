@@ -4384,44 +4384,56 @@
           Math.sin(dLon / 2) * Math.sin(dLon / 2);
         return Math.round(2 * R * Math.asin(Math.sqrt(a)));
       }
-      function getPosition(timeoutMs){
+      /* Strong location (v25): watch the GPS continuously for up
+         to 15 seconds and keep the most accurate reading, instead
+         of 3 one-shot tries. Indoor GPS improves over a few
+         seconds, so watching beats retrying. Finishes early when
+         accuracy is good. "denied" stops at once. */
+      function getBestPosition(onProgress){
         return new Promise(function(resolve){
           if (!navigator.geolocation){ resolve({ error:"unsupported" }); return; }
-          var done = false;
-          var limit = timeoutMs || 8000;
-          var timer = setTimeout(function(){ if (!done){ done = true; resolve({ error:"timeout" }); } }, limit + 1000);
-          navigator.geolocation.getCurrentPosition(function(pos){
-            if (done) return; done = true; clearTimeout(timer);
-            resolve({ lat:pos.coords.latitude, lng:pos.coords.longitude, accuracy: Math.round(pos.coords.accuracy || 0) });
-          }, function(err){
-            if (done) return; done = true; clearTimeout(timer);
-            resolve({ error: (err && err.code === 1) ? "denied" : "unavailable" });
-          }, { enableHighAccuracy:true, timeout:limit, maximumAge:0 });
+          var best = null, done = false, watchId = null;
+          var started = Date.now();
+          function finish(result){
+            if (done) return; done = true;
+            if (watchId !== null){ try { navigator.geolocation.clearWatch(watchId); } catch(e){} }
+            clearTimeout(hardTimer);
+            resolve(result);
+          }
+          var hardTimer = setTimeout(function(){
+            finish(best || { error:"timeout" });
+          }, 15000);
+          try {
+            watchId = navigator.geolocation.watchPosition(function(pos){
+              var reading = { lat:pos.coords.latitude, lng:pos.coords.longitude, accuracy: Math.round(pos.coords.accuracy || 999) };
+              if (!best || reading.accuracy < best.accuracy) best = reading;
+              if (onProgress) onProgress(best);
+              var elapsed = Date.now() - started;
+              if (best.accuracy <= 20) finish(best);
+              else if (best.accuracy <= 40 && elapsed >= 3000) finish(best);
+              else if (best.accuracy <= 80 && elapsed >= 8000) finish(best);
+            }, function(err){
+              if (err && err.code === 1) finish(best || { error:"denied" });
+            }, { enableHighAccuracy:true, timeout:15000, maximumAge:0 });
+          } catch(e){
+            finish({ error:"unavailable" });
+          }
         });
       }
-      /* Location retry: a fresh reading, up to 3 tries. A weak first
-         reading (poor accuracy) or a failed read is retried instead
-         of sending the member straight to the request sheet — that
-         was sending people who were inside the centre to Admin
-         approval. "denied" stops at once: retrying cannot fix
-         location being off, the member has to turn it on. The best
-         (most accurate) reading wins. */
-      async function getPositionWithRetry(onTry){
-        var waits = [8000, 6000, 6000];
-        var best = null, lastError = { error:"unavailable" };
-        for (var i = 0; i < waits.length; i++){
-          if (onTry) onTry(i + 1, waits.length);
-          var pos = await getPosition(waits[i]);
-          if (!pos.error){
-            if (!best || pos.accuracy < best.accuracy) best = pos;
-            if (best.accuracy <= 80) return best;
-          } else {
-            lastError = pos;
-            if (pos.error === "denied" || pos.error === "unsupported") return best || pos;
-          }
-          if (i < waits.length - 1) await new Promise(function(r){ setTimeout(r, 600); });
-        }
-        return best || lastError;
+      /* Inside decision with GPS-accuracy benefit: if the phone
+         says "320 m away, accuracy ±150 m", the member may really
+         be 170 m away, so do not send them to Admin approval.
+         Buffer is capped at 200 m so a very weak fix far away
+         cannot fake being inside. */
+      function locationDecision(pos, geo){
+        var d = distM(pos.lat, pos.lng, geo.lat, geo.lng);
+        var acc = pos.accuracy || 0;
+        var buffer = Math.min(acc, 200);
+        return { distanceM:d, accuracyM:acc, inside: (d - buffer) <= geo.radiusM, weak: acc > 300 };
+      }
+      function locationProgressLabel(best){
+        if (best && best.accuracy) return "Checking location\u2026 \u00b1" + best.accuracy + " m";
+        return "Checking location\u2026";
       }
       async function doSelfCheckIn(){
         var today = todayIST();
@@ -4452,13 +4464,11 @@
                checking others in from Who's Here bypass this (their
                check_in_for RPC is the override path). */
             var geo = centreGeo();
-            var pos = await getPositionWithRetry(function(n, total){
-              this.textContent = n === 1 ? "Checking location…" : "Checking location again (" + n + "/" + total + ")…";
-            }.bind(this));
+            var pos = await getBestPosition(function(best){ this.textContent = locationProgressLabel(best); }.bind(this));
             if (!pos.error){
-              var d = distM(pos.lat, pos.lng, geo.lat, geo.lng);
-              if (d <= geo.radiusM){ await doSelfCheckIn(); return; }
-              openCheckinReq("outside", d, pos);
+              var dec = locationDecision(pos, geo);
+              if (dec.inside){ await doSelfCheckIn(); return; }
+              openCheckinReq(dec.weak ? "weak" : "outside", dec.distanceM, pos);
             } else {
               openCheckinReq(pos.error, null, pos);
             }
@@ -4471,13 +4481,11 @@
                others out from Who's Here bypass this (their
                check_out_for RPC is the override path). */
             var geo2 = centreGeo();
-            var pos2 = await getPositionWithRetry(function(n, total){
-              this.textContent = n === 1 ? "Checking location…" : "Checking location again (" + n + "/" + total + ")…";
-            }.bind(this));
+            var pos2 = await getBestPosition(function(best){ this.textContent = locationProgressLabel(best); }.bind(this));
             if (!pos2.error){
-              var d2 = distM(pos2.lat, pos2.lng, geo2.lat, geo2.lng);
-              if (d2 <= geo2.radiusM){ await doSelfCheckOut(); return; }
-              openCheckoutReq("outside", d2, pos2);
+              var dec2 = locationDecision(pos2, geo2);
+              if (dec2.inside){ await doSelfCheckOut(); return; }
+              openCheckoutReq(dec2.weak ? "weak" : "outside", dec2.distanceM, pos2);
             } else {
               openCheckoutReq(pos2.error, null, pos2);
             }
@@ -4516,9 +4524,12 @@
         if (existing){ toast("Request already sent — waiting for Admin"); return; }
         var geo = centreGeo();
         var hint;
-        if (reason === "outside") hint = "You're " + distanceM + " m from the centre (area: " + geo.radiusM + " m). Send a request and the Admin will check you in.";
-        else if (reason === "denied") hint = "Location access is off, so your position couldn't be checked. Turn location ON in your phone settings, then tap Try location again — or send a request and the Admin will check you in.";
-        else hint = "Your location couldn't be read. Send a request and the Admin will check you in.";
+        var accTxt = pos && pos.accuracy ? " GPS accuracy: ±" + pos.accuracy + " m." : "";
+        if (reason === "outside") hint = "Problem: you look " + distanceM + " m from the centre (allowed area: " + geo.radiusM + " m)." + accTxt + " If you are really at the centre, go near a window or outside for a few seconds and tap Try location again. Otherwise send a request and the Admin will check you in.";
+        else if (reason === "weak") hint = "Problem: your GPS signal is very weak." + accTxt + " Go near a window or outside, wait a few seconds, then tap Try location again. Otherwise send a request and the Admin will check you in.";
+        else if (reason === "denied") hint = "Problem: location access is OFF for this app, so your position couldn't be checked. Turn location ON in your phone settings (and allow it for Chrome / this app), then tap Try location again — or send a request and the Admin will check you in.";
+        else if (reason === "timeout" || reason === "unavailable") hint = "Problem: your phone could not find its location. Check that location is ON, go near a window or outside, then tap Try location again — or send a request and the Admin will check you in.";
+        else hint = "Problem: your location couldn't be read. Tap Try location again, or send a request and the Admin will check you in.";
         $("#checkinReqHint").textContent = hint;
         $("#checkinReqNote").value = reason === "denied" ? "I came today but my location access is off" : reason === "outside" ? "I came today but I am not in the selected area" : "I came today but my location couldn't be read";
         checkinReqCtx = { lat: pos && pos.lat ? pos.lat : null, lng: pos && pos.lng ? pos.lng : null, distanceM: distanceM, accuracyM: pos && pos.accuracy ? pos.accuracy : null };
@@ -4534,17 +4545,15 @@
         var label = this.textContent;
         try{
           var geo = centreGeo();
-          var pos = await getPositionWithRetry(function(n, total){
-            this.textContent = n === 1 ? "Checking location…" : "Checking location again (" + n + "/" + total + ")…";
-          }.bind(this));
+          var pos = await getBestPosition(function(best){ this.textContent = locationProgressLabel(best); }.bind(this));
           if (!pos.error){
-            var d = distM(pos.lat, pos.lng, geo.lat, geo.lng);
-            if (d <= geo.radiusM){
+            var dec = locationDecision(pos, geo);
+            if (dec.inside){
               requestCloseSheet("checkinreq", closeCheckinReq);
               await doSelfCheckIn();
               return;
             }
-            openCheckinReq("outside", d, pos);
+            openCheckinReq(dec.weak ? "weak" : "outside", dec.distanceM, pos);
           } else {
             openCheckinReq(pos.error, null, pos);
           }
@@ -4587,9 +4596,12 @@
         if (existing){ toast("Check-out request already sent — waiting for approval"); return; }
         var geo = centreGeo();
         var hint;
-        if (reason === "outside") hint = "You're " + distanceM + " m from the centre (area: " + geo.radiusM + " m). Send a request with the reason — your Manager will approve the check-out.";
-        else if (reason === "denied") hint = "Location access is off, so your position couldn't be checked. Turn location ON in your phone settings, then tap Try location again — or send a request with the reason and your Manager will approve the check-out.";
-        else hint = "Your location couldn't be read. Send a request with the reason — your Manager will approve the check-out.";
+        var accTxt = pos && pos.accuracy ? " GPS accuracy: ±" + pos.accuracy + " m." : "";
+        if (reason === "outside") hint = "Problem: you look " + distanceM + " m from the centre (allowed area: " + geo.radiusM + " m)." + accTxt + " If you are really at the centre, go near a window or outside for a few seconds and tap Try location again. Otherwise send a request with the reason — your Manager will approve the check-out.";
+        else if (reason === "weak") hint = "Problem: your GPS signal is very weak." + accTxt + " Go near a window or outside, wait a few seconds, then tap Try location again. Otherwise send a request with the reason — your Manager will approve the check-out.";
+        else if (reason === "denied") hint = "Problem: location access is OFF for this app, so your position couldn't be checked. Turn location ON in your phone settings (and allow it for Chrome / this app), then tap Try location again — or send a request with the reason and your Manager will approve the check-out.";
+        else if (reason === "timeout" || reason === "unavailable") hint = "Problem: your phone could not find its location. Check that location is ON, go near a window or outside, then tap Try location again — or send a request with the reason and your Manager will approve the check-out.";
+        else hint = "Problem: your location couldn't be read. Tap Try location again, or send a request with the reason — your Manager will approve the check-out.";
         $("#checkoutReqHint").textContent = hint;
         $("#checkoutReqNote").value = reason === "denied" ? "I am checking out but my location access is off" : reason === "outside" ? "I am checking out from outside the centre area" : "I am checking out but my location couldn't be read";
         checkoutReqCtx = { lat: pos && pos.lat ? pos.lat : null, lng: pos && pos.lng ? pos.lng : null, distanceM: distanceM, accuracyM: pos && pos.accuracy ? pos.accuracy : null };
@@ -4605,17 +4617,15 @@
         var label = this.textContent;
         try{
           var geo = centreGeo();
-          var pos = await getPositionWithRetry(function(n, total){
-            this.textContent = n === 1 ? "Checking location…" : "Checking location again (" + n + "/" + total + ")…";
-          }.bind(this));
+          var pos = await getBestPosition(function(best){ this.textContent = locationProgressLabel(best); }.bind(this));
           if (!pos.error){
-            var d = distM(pos.lat, pos.lng, geo.lat, geo.lng);
-            if (d <= geo.radiusM){
+            var dec = locationDecision(pos, geo);
+            if (dec.inside){
               requestCloseSheet("checkoutreq", closeCheckoutReq);
               await doSelfCheckOut();
               return;
             }
-            openCheckoutReq("outside", d, pos);
+            openCheckoutReq(dec.weak ? "weak" : "outside", dec.distanceM, pos);
           } else {
             openCheckoutReq(pos.error, null, pos);
           }
