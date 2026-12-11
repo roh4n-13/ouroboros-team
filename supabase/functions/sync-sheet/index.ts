@@ -295,32 +295,37 @@ export async function handler(req: Request): Promise<Response> {
     return json(500, { error: "webhook_secret_not_configured" });
   }
   if (req.headers.get("x-webhook-secret") !== webhookSecret) {
+    console.error("[sync-sheet] unauthorized: secret mismatch");
     return json(401, { error: "unauthorized" });
   }
 
   // --- Parse the Database Webhook payload. ---
   // Supabase sends { type: "INSERT"|"UPDATE", table, schema,
-  // record: <new row>, old_record: <old row>|null }. The envelope is
-  // validated; a bare row is not accepted. The attendance row is
-  // then re-read from the database — the caller-supplied record is
-  // used ONLY for its user_id / work_date keys, never for the
-  // check-in / check-out values written to the Sheet.
+  // record: <new row>, old_record: <old row>|null } — BUT the
+  // dashboard webhook for this project is the "Supabase Edge
+  // Functions" type, which sends the attendance row directly as a
+  // bare row (no envelope). Accept both: prefer payload.record,
+  // fall back to the payload itself. The attendance row is then
+  // re-read from the database — the caller-supplied record is used
+  // ONLY for its user_id / work_date keys, never for the check-in /
+  // check-out values written to the Sheet.
   let payload: Record<string, unknown>;
   try {
     payload = (await req.json()) as Record<string, unknown>;
   } catch {
+    console.error("[sync-sheet] invalid JSON in webhook body");
     return json(400, { error: "invalid_json" });
   }
-  if ((payload.type !== "INSERT" && payload.type !== "UPDATE") ||
-      payload.table !== "attendance" || payload.schema !== "public") {
-    return json(400, { error: "unexpected_payload" });
-  }
-  const record = payload.record as Record<string, unknown> | undefined;
+  const record = (
+    (payload.record as Record<string, unknown> | undefined) ?? payload
+  ) as Record<string, unknown>;
   const userId = record?.user_id as string | undefined;
   const workDate = record?.work_date as string | undefined;
   if (!record || !userId || !workDate) {
+    console.error("[sync-sheet] missing user_id or work_date in payload");
     return json(400, { error: "missing_user_id_or_work_date" });
   }
+  console.log("[sync-sheet] webhook for user", userId, "date", workDate);
 
   const supabaseUrl = env("SUPABASE_URL");
   const serviceRoleKey = env("SUPABASE_SERVICE_ROLE_KEY");
