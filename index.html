@@ -2259,7 +2259,7 @@
         notificationsList = notifRows;
         unreadCount = notifRows.filter(function(n){ return !n.is_read; }).length;
         feedItems = [];
-        notifRows.forEach(function(n){ feedItems.push({ title:n.message, sub:kindLabel(n.kind), when:relTime(n.created_at), ts:new Date(n.created_at).getTime(), kind:n.kind, taskId:n.task_id, leaveReqId:n.leave_request_id, fixReqId:n.fix_request_id, checkinReqId:n.checkin_request_id, checkoutReqId:n.checkout_request_id, annId:n.announcement_id }); });
+        notifRows.forEach(function(n){ feedItems.push({ notifId:n.id, isRead:!!n.is_read, title:n.message, sub:kindLabel(n.kind), when:relTime(n.created_at), ts:new Date(n.created_at).getTime(), kind:n.kind, taskId:n.task_id, leaveReqId:n.leave_request_id, fixReqId:n.fix_request_id, checkinReqId:n.checkin_request_id, checkoutReqId:n.checkout_request_id, annId:n.announcement_id }); });
         actRows.forEach(function(a){ if (a.actor_id === currentUser.id) feedItems.push({ title:a.detail || a.action, sub:"", when:relTime(a.created_at), ts:new Date(a.created_at).getTime(), taskId:a.task_id }); });
         feedItems.sort(function(x, y){ return y.ts - x.ts; });
         feedItems = feedItems.slice(0, 30);
@@ -6101,6 +6101,7 @@
             if (e2) throw e2;
             await logActivity(t.id, "approved", "Approved by " + persona().name + " (" + persona().roleLabel + ")");
             await notifyUsers([t.assigneeId], "approved", '"' + t.title + '" was approved', { task_id:t.id });
+            await markRelatedNotifsRead("task_id", t.id);
             await loadAll();
             toast(t.title + " approved");
           }catch(e){ toast("Couldn't approve — try again"); }
@@ -6158,6 +6159,7 @@
             var e1 = (await sb.from("leave_requests").update({ status:"approved", decided_by:currentUser.id, decided_at:new Date().toISOString() }).eq("id", r.id).eq("status", "pending")).error;
             if (e1) throw e1;
             await notifyUsers([r.userId], "leave_approved", "Your leave " + leaveTitle(r) + " was approved", { leave_request_id:r.id });
+            await markRelatedNotifsRead("leave_request_id", r.id);
             await loadAll();
             toast("Leave approved — " + r.name);
           }catch(e){ toast("Couldn't approve — try again"); }
@@ -6191,6 +6193,7 @@
             var res = await sb.rpc("approve_checkin_request", { p_request_id:r.id });
             if (res.error) throw res.error;
             await notifyUsers([r.userId], "checkin_approved", "Your check-in request was approved — you're checked in", { checkin_request_id:r.id });
+            await markRelatedNotifsRead("checkin_request_id", r.id);
             await loadAll();
             toast("Checked in — " + r.name);
           }catch(e){ toast("Couldn't approve — try again"); }
@@ -6233,6 +6236,7 @@
             var res = await sb.rpc("approve_checkout_request", { p_request_id:r.id });
             if (res.error) throw res.error;
             await notifyUsers([r.userId], "checkout_approved", "Your check-out request was approved — you're checked out", { checkout_request_id:r.id });
+            await markRelatedNotifsRead("checkout_request_id", r.id);
             await loadAll();
             toast("Checked out — " + r.name);
           }catch(e){ toast("Couldn't approve — try again"); }
@@ -6342,7 +6346,26 @@
         if (f.kind === "announcement") return "today";
         return null;
       }
+      /* WhatsApp-style read state (v26): opening one notification
+         marks ONLY that one read — the badge drops by one, the
+         rest stay unread. "Mark all read" still clears all. */
+      async function markNotifRead(f){
+        if (!f || !f.notifId || f.isRead) return;
+        f.isRead = true;
+        if (unreadCount > 0) unreadCount--;
+        renderInbox();
+        try {
+          await sb.from("notifications").update({ is_read:true }).eq("id", f.notifId).eq("user_id", currentUser.id);
+        } catch(e){}
+      }
+      async function markRelatedNotifsRead(column, id){
+        if (!id) return;
+        try {
+          await sb.from("notifications").update({ is_read:true }).eq("user_id", currentUser.id).eq("is_read", false).eq(column, id);
+        } catch(e){}
+      }
       function openFeedItem(f){
+        markNotifRead(f);
         var t = feedTarget(f);
         if (t === "task") openDetail(f.taskId);
         else if (t === "leave") navTo("leave");
@@ -6399,13 +6422,11 @@
         feedItems.forEach(function(f){
           var row = document.createElement("div");
           row.className = "list-row";
-          if (feedTarget(f)){
-            row.style.cursor = "pointer";
-            row.addEventListener("click", function(){ openFeedItem(f); });
-          } else {
-            row.style.cursor = "default";
-          }
-          row.innerHTML = '<div class="grow"><p class="row-title">' + esc(f.title) + '</p>' + (f.sub ? '<p class="sub">' + esc(f.sub) + '</p>' : "") + '</div><span class="sub">' + esc(f.when) + '</span>';
+          row.style.cursor = "pointer";
+          row.addEventListener("click", function(){ openFeedItem(f); });
+          var unreadDot = (f.notifId && !f.isRead) ? '<span style="width:10px;height:10px;border-radius:50%;background:#2FBF8F;flex:none;align-self:center;"></span>' : "";
+          var titleStyle = (f.notifId && !f.isRead) ? ' style="font-weight:800;"' : "";
+          row.innerHTML = unreadDot + '<div class="grow"><p class="row-title"' + titleStyle + '>' + esc(f.title) + '</p>' + (f.sub ? '<p class="sub">' + esc(f.sub) + '</p>' : "") + '</div><span class="sub">' + esc(f.when) + '</span>';
           elist.appendChild(row);
         });
         var earlierEmpty = $("#earlierEmpty");
