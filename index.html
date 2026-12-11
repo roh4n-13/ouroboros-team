@@ -2036,6 +2036,7 @@
       var allProfiles = [], profilesById = {}, profilesByName = {};
       var notificationsList = [], unreadCount = 0, feedItems = [];
       var announcements = [], annPhotoUrlCache = {};
+      var annViews = {}, annSeenMarked = {}; /* announcement seen-by */
       var mySnoozes = {}, nudgedMap = {}, remindedTaskIds = {};
       var fixReqByAtt = {}, attHistRows = [];
       var checkinRequests = [];
@@ -2285,6 +2286,18 @@
           var tm = an.team_id ? teamsById[an.team_id] : null;
           return { id:an.id, authorId:an.author_id, name: p ? p.name : "", teamId:an.team_id, team: tm ? tm.name : "", teamKey: tm ? teamKeyForName(tm.name) : null, title:an.title, body:an.body || "", imagePath:an.image_path || null, pinned:!!an.is_pinned, expiresAt:an.expires_at || null, createdAt:an.created_at };
         });
+        /* Announcement seen-by rows (Manager/Admin read all under
+           RLS; a member reads only their own). */
+        annViews = {};
+        if (annRows.length){
+          try{
+            var av = await sb.from("announcement_views").select("announcement_id,user_id,seen_at").in("announcement_id", annRows.map(function(an){ return an.id; }));
+            rowsOf(av).forEach(function(v){
+              if (!annViews[v.announcement_id]) annViews[v.announcement_id] = {};
+              annViews[v.announcement_id][v.user_id] = v.seen_at;
+            });
+          }catch(e){}
+        }
         /* Announcement photos: signed URLs from the "announcements"
            bucket, same 7-day pattern as task proof photos. */
         var annPaths = [];
@@ -2359,7 +2372,7 @@
         if (!sb) return;
         if (rtChannel){ try{ sb.removeChannel(rtChannel); }catch(e){} rtChannel = null; }
         var ch = sb.channel("teamtask-live");
-        ["tasks", "submissions", "attendance", "notifications", "profiles", "teams", "task_checklist_items", "leave_requests", "attendance_fix_requests", "activity_log", "task_snoozes", "checkin_requests", "checkout_requests", "centre_settings", "work_logs", "announcements"].forEach(function(tbl){
+        ["tasks", "submissions", "attendance", "notifications", "profiles", "teams", "task_checklist_items", "leave_requests", "attendance_fix_requests", "activity_log", "task_snoozes", "checkin_requests", "checkout_requests", "centre_settings", "work_logs", "announcements", "announcement_views"].forEach(function(tbl){
           ch.on("postgres_changes", { event:"*", schema:"public", table:tbl }, function(){ scheduleReload(); });
         });
         ch.subscribe();
@@ -7755,12 +7768,28 @@
         });
         return rows;
       }
+      function annAudience(a){
+        return allProfiles.filter(function(p){
+          if (!p.is_active || p.id === a.authorId) return false;
+          if (a.teamId) return p.team_id === a.teamId;
+          return true;
+        });
+      }
+      function markAnnouncementsSeen(rows){
+        rows.forEach(function(a){
+          if (a.authorId === currentUser.id || annSeenMarked[a.id]) return;
+          if (annViews[a.id] && annViews[a.id][currentUser.id]){ annSeenMarked[a.id] = true; return; }
+          annSeenMarked[a.id] = true;
+          sb.from("announcement_views").insert({ announcement_id:a.id, user_id:currentUser.id }).then(function(){}, function(){});
+        });
+      }
       function renderAnnouncements(){
         var wrap = $("#annWrap");
         if (!wrap) return;
         var canPost = role === "admin" || role === "manager";
         $("#annPostBtn").style.display = canPost ? "" : "none";
         var rows = announcementsVisible();
+        markAnnouncementsSeen(rows);
         wrap.style.display = (rows.length || canPost) ? "" : "none";
         var list = $("#annList");
         list.innerHTML = "";
@@ -7779,6 +7808,31 @@
           html += '<p class="sub" style="margin-top:0.375rem;">' + esc(a.name) + ' · ' + scope + ' · ' + esc(relTime(a.createdAt)) + '</p>';
           if (a.expiresAt && canManage) html += '<p class="sub" style="margin-top:0.25rem;">Removes ' + esc(fmtWorkTime(a.expiresAt)) + '</p>';
           card.innerHTML = html;
+          if (role === "admin" || role === "manager"){
+            var audience = annAudience(a);
+            var seenMap = annViews[a.id] || {};
+            var seenPeople = audience.filter(function(p){ return seenMap[p.id]; });
+            var seenBtn = document.createElement("button");
+            seenBtn.className = "text-link";
+            seenBtn.style.color = "var(--sec)";
+            seenBtn.style.padding = "0";
+            seenBtn.style.marginTop = "0.5rem";
+            seenBtn.style.fontSize = "0.8125rem";
+            seenBtn.textContent = "Seen by " + seenPeople.length + " of " + audience.length;
+            var seenDetail = document.createElement("div");
+            seenDetail.style.display = "none";
+            seenDetail.style.marginTop = "0.375rem";
+            var seenNames = seenPeople.map(function(p){ return esc(p.name); }).join(", ");
+            var notSeen = audience.filter(function(p){ return !seenMap[p.id]; }).map(function(p){ return esc(p.name); }).join(", ");
+            seenDetail.innerHTML =
+              (seenNames ? '<p class="sub" style="line-height:1.45;">Seen: ' + seenNames + '</p>' : '') +
+              (notSeen ? '<p class="sub" style="line-height:1.45; margin-top:0.25rem;">Not seen yet: ' + notSeen + '</p>' : '');
+            seenBtn.addEventListener("click", function(){
+              seenDetail.style.display = seenDetail.style.display === "none" ? "" : "none";
+            });
+            card.appendChild(seenBtn);
+            card.appendChild(seenDetail);
+          }
           if (canManage){
             var row = document.createElement("div");
             row.style.display = "flex";

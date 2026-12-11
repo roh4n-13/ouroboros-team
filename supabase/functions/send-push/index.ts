@@ -204,7 +204,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
 
   webpush.setVapidDetails(vapidSubject, vapidPublicKey, vapidPrivateKey);
   const pushPayload = JSON.stringify({
-    title: "TeamTask",
+    title: "Ouroboros App",
     body: message,
     url: "/",
   });
