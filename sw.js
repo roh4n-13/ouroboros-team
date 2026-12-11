@@ -17,7 +17,7 @@
    index.html must replace the cached shell on installed phones.
    Bumped v6 -> v7 with leave (no balance), geofenced check-out and
    the unified Inbox approvals (2026-12-10). */
-const CACHE = 'ouroboros-app-v15';
+const CACHE = 'ouroboros-app-v16';
 const CORE = [
   './',
   'index.html',
@@ -34,7 +34,14 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE).then((cache) => cache.addAll(CORE)).catch(() => {})
   );
-  self.skipWaiting();
+  /* First install activates at once. An update waits until the
+     user taps "tap to update" in the app, which posts
+     SKIP_WAITING below — nobody is switched mid-task. */
+  if (!self.registration.active) self.skipWaiting();
+});
+
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') self.skipWaiting();
 });
 
 self.addEventListener('activate', (event) => {

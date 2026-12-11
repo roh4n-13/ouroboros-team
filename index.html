@@ -418,6 +418,20 @@
       .toast.show{ opacity:1; transform:translate(-50%,0); }
       .toast svg{ color:#7BD8AE; flex:none; }
 
+      /* ---------- Tap-to-update banner ----------
+         Sits above the dock (40) and below sheets (60), so an open
+         sheet covers it and it never blocks the dock buttons. */
+      .update-banner{
+        position:absolute; left:50%; bottom:6.25rem; z-index:55;
+        transform:translate(-50%,1rem); opacity:0; pointer-events:none;
+        background:var(--accent); color:#fff; font-size:0.875rem; font-weight:600;
+        padding:0.75rem 1.125rem; border-radius:62.4375rem; box-shadow:0 0.625rem 1.75rem rgba(0,0,0,.25);
+        transition:opacity .3s var(--ease), transform .3s var(--spring);
+        max-width:calc(100% - 3rem); white-space:nowrap;
+      }
+      .update-banner.show{ opacity:1; transform:translate(-50%,0); pointer-events:auto; }
+      .update-banner:active{ transform:translate(-50%,0) scale(.97); }
+
       /* ---------- full-screen photo viewer ----------
          Always dark, whatever the app theme: near-black surround,
          the photo centred at contain-fit, a frosted label + close
@@ -1930,6 +1944,9 @@
         <span id="toastTxt">Done</span>
       </div>
 
+      <!-- ================= UPDATE BANNER ================= -->
+      <button class="update-banner" id="updateBanner" type="button">New version available — tap to update</button>
+
     </div>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
     <script>
@@ -2507,6 +2524,64 @@
         navigator.serviceWorker.addEventListener("message", function(ev){
           if (ev.data && ev.data.type === "pushsubscriptionchange" && window.TeamTaskPush && currentUser && currentUser.id){
             window.TeamTaskPush.syncSubscription(sb, currentUser.id).catch(function(){});
+          }
+        });
+      }
+      /* ---------------- tap-to-update ----------------
+         Register the service worker on load (no notification
+         permission is asked here — that stays in enablePush).
+         When a new version is installed and waiting, show the
+         update banner; tapping it activates the new worker and
+         reloads once, so nobody has to uninstall or close the
+         app from recents to get an update. First install never
+         shows the banner and never reloads. */
+      var swReg = null, swWaiting = null, swUpdateTapped = false, swLastCheck = 0;
+      function showUpdateBanner(worker){
+        swWaiting = worker;
+        var el = $("#updateBanner");
+        if (el) el.classList.add("show");
+      }
+      function checkForUpdate(){
+        if (!swReg) return;
+        var now = Date.now();
+        if (now - swLastCheck < 15 * 60 * 1000) return;
+        swLastCheck = now;
+        try { var p = swReg.update(); if (p && p.catch) p.catch(function(){}); } catch(e){}
+      }
+      if ("serviceWorker" in navigator){
+        navigator.serviceWorker.register("sw.js", { scope: "./" }).then(function(reg){
+          swReg = reg;
+          swLastCheck = Date.now();
+          if (reg.waiting && navigator.serviceWorker.controller) showUpdateBanner(reg.waiting);
+          reg.addEventListener("updatefound", function(){
+            var nw = reg.installing;
+            if (!nw) return;
+            nw.addEventListener("statechange", function(){
+              if (nw.state === "installed" && navigator.serviceWorker.controller) showUpdateBanner(nw);
+            });
+          });
+        }).catch(function(){});
+        navigator.serviceWorker.addEventListener("controllerchange", function(){
+          if (!swUpdateTapped) return;
+          swUpdateTapped = false;
+          window.location.reload();
+        });
+        document.addEventListener("visibilitychange", function(){
+          if (!document.hidden) checkForUpdate();
+        });
+        window.addEventListener("focus", checkForUpdate);
+        var updateBtn = $("#updateBanner");
+        if (updateBtn) updateBtn.addEventListener("click", function(){
+          updateBtn.textContent = "Updating…";
+          swUpdateTapped = true;
+          if (swWaiting){
+            try { swWaiting.postMessage({ type: "SKIP_WAITING" }); } catch(e){}
+            /* If controllerchange does not arrive, reload anyway —
+               navigations are network-first, so a reload always
+               loads the newest shell. */
+            setTimeout(function(){ if (swUpdateTapped) window.location.reload(); }, 3000);
+          } else {
+            window.location.reload();
           }
         });
       }
@@ -7937,8 +8012,13 @@
         var ph = $("#profilePhone");
         ph.textContent = p.phoneLabel;
         ph.style.display = "";
-        /* Members cannot assign tasks: the + button leaves the dock */
-        $(".dock-plus-cell").style.display = role === "member" ? "none" : "";
+        /* Centre + button for every role: Members log their own
+           work from it, Admins/Managers assign tasks from it. The
+           click handler routes by role, so members never see the
+           assign sheet. */
+        $(".dock-plus-cell").style.display = "";
+        var dockPlusBtn = $("#dockPlus");
+        if (dockPlusBtn) dockPlusBtn.setAttribute("aria-label", role === "member" ? "Log your work" : "Add a new task");
         requestAnimationFrame(layoutPill);
         /* Tasks: a Member gets no filter seg — only his own tasks exist */
         $("#taskSeg").style.display = role === "member" ? "none" : "";
