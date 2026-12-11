@@ -1865,7 +1865,8 @@
           <p class="move-hint" id="checkinReqHint"></p>
           <p class="due-sec-label">Note to Admin</p>
           <div class="login-field"><input id="checkinReqNote" type="text" placeholder="I came today but I am not in the selected area" autocomplete="off" /></div>
-          <button class="btn accent" id="checkinReqSubmit" style="margin-top:1rem;">Send request to Admin</button>
+          <button class="btn" id="checkinReqRetry" style="margin-top:1rem; background:var(--hair); color:var(--ink); border:0;">Try location again</button>
+          <button class="btn accent" id="checkinReqSubmit" style="margin-top:0.6rem;">Send request to Admin</button>
           <button class="picker-cancel" id="checkinReqCancel">Cancel</button>
         </div>
       </div>
@@ -1879,7 +1880,8 @@
           <p class="move-hint" id="checkoutReqHint"></p>
           <p class="due-sec-label">Why are you checking out from outside the centre?</p>
           <div class="login-field"><input id="checkoutReqNote" type="text" placeholder="Why are you checking out from outside?" autocomplete="off" /></div>
-          <button class="btn accent" id="checkoutReqSubmit" style="margin-top:1rem;">Send request for approval</button>
+          <button class="btn" id="checkoutReqRetry" style="margin-top:1rem; background:var(--hair); color:var(--ink); border:0;">Try location again</button>
+          <button class="btn accent" id="checkoutReqSubmit" style="margin-top:0.6rem;">Send request for approval</button>
           <button class="picker-cancel" id="checkoutReqCancel">Cancel</button>
         </div>
       </div>
@@ -4384,19 +4386,44 @@
           Math.sin(dLon / 2) * Math.sin(dLon / 2);
         return Math.round(2 * R * Math.asin(Math.sqrt(a)));
       }
-      function getPosition(){
+      function getPosition(timeoutMs){
         return new Promise(function(resolve){
           if (!navigator.geolocation){ resolve({ error:"unsupported" }); return; }
           var done = false;
-          var timer = setTimeout(function(){ if (!done){ done = true; resolve({ error:"timeout" }); } }, 10000);
+          var limit = timeoutMs || 8000;
+          var timer = setTimeout(function(){ if (!done){ done = true; resolve({ error:"timeout" }); } }, limit + 1000);
           navigator.geolocation.getCurrentPosition(function(pos){
             if (done) return; done = true; clearTimeout(timer);
             resolve({ lat:pos.coords.latitude, lng:pos.coords.longitude, accuracy: Math.round(pos.coords.accuracy || 0) });
           }, function(err){
             if (done) return; done = true; clearTimeout(timer);
             resolve({ error: (err && err.code === 1) ? "denied" : "unavailable" });
-          }, { enableHighAccuracy:true, timeout:9000, maximumAge:60000 });
+          }, { enableHighAccuracy:true, timeout:limit, maximumAge:0 });
         });
+      }
+      /* Location retry: a fresh reading, up to 3 tries. A weak first
+         reading (poor accuracy) or a failed read is retried instead
+         of sending the member straight to the request sheet — that
+         was sending people who were inside the centre to Admin
+         approval. "denied" stops at once: retrying cannot fix
+         location being off, the member has to turn it on. The best
+         (most accurate) reading wins. */
+      async function getPositionWithRetry(onTry){
+        var waits = [8000, 6000, 6000];
+        var best = null, lastError = { error:"unavailable" };
+        for (var i = 0; i < waits.length; i++){
+          if (onTry) onTry(i + 1, waits.length);
+          var pos = await getPosition(waits[i]);
+          if (!pos.error){
+            if (!best || pos.accuracy < best.accuracy) best = pos;
+            if (best.accuracy <= 80) return best;
+          } else {
+            lastError = pos;
+            if (pos.error === "denied" || pos.error === "unsupported") return best || pos;
+          }
+          if (i < waits.length - 1) await new Promise(function(r){ setTimeout(r, 600); });
+        }
+        return best || lastError;
       }
       async function doSelfCheckIn(){
         var today = todayIST();
@@ -4427,7 +4454,9 @@
                checking others in from Who's Here bypass this (their
                check_in_for RPC is the override path). */
             var geo = centreGeo();
-            var pos = await getPosition();
+            var pos = await getPositionWithRetry(function(n, total){
+              this.textContent = n === 1 ? "Checking location…" : "Checking location again (" + n + "/" + total + ")…";
+            }.bind(this));
             if (!pos.error){
               var d = distM(pos.lat, pos.lng, geo.lat, geo.lng);
               if (d <= geo.radiusM){ await doSelfCheckIn(); return; }
@@ -4444,7 +4473,9 @@
                others out from Who's Here bypass this (their
                check_out_for RPC is the override path). */
             var geo2 = centreGeo();
-            var pos2 = await getPosition();
+            var pos2 = await getPositionWithRetry(function(n, total){
+              this.textContent = n === 1 ? "Checking location…" : "Checking location again (" + n + "/" + total + ")…";
+            }.bind(this));
             if (!pos2.error){
               var d2 = distM(pos2.lat, pos2.lng, geo2.lat, geo2.lng);
               if (d2 <= geo2.radiusM){ await doSelfCheckOut(); return; }
@@ -4454,6 +4485,7 @@
             }
           }
         }catch(e){ toast("Couldn't save attendance — try again"); }
+        finally { renderAttendance(); }
       });
       $("#fixBtn").addEventListener("click", async function(){
         if (guardTap(this)) return;
@@ -4487,7 +4519,7 @@
         var geo = centreGeo();
         var hint;
         if (reason === "outside") hint = "You're " + distanceM + " m from the centre (area: " + geo.radiusM + " m). Send a request and the Admin will check you in.";
-        else if (reason === "denied") hint = "Location access is off, so your position couldn't be checked. Send a request and the Admin will check you in.";
+        else if (reason === "denied") hint = "Location access is off, so your position couldn't be checked. Turn location ON in your phone settings, then tap Try location again — or send a request and the Admin will check you in.";
         else hint = "Your location couldn't be read. Send a request and the Admin will check you in.";
         $("#checkinReqHint").textContent = hint;
         $("#checkinReqNote").value = reason === "denied" ? "I came today but my location access is off" : reason === "outside" ? "I came today but I am not in the selected area" : "I came today but my location couldn't be read";
@@ -4498,6 +4530,30 @@
       function closeCheckinReq(){ hidePickerWrap(checkinReqWrapSheet); }
       attachSheetDrag(checkinReqWrapSheet, function(){ requestCloseSheet("checkinreq", closeCheckinReq); });
       $("#checkinReqCancel").addEventListener("click", function(){ requestCloseSheet("checkinreq", closeCheckinReq); });
+      $("#checkinReqRetry").addEventListener("click", async function(){
+        if (guardTap(this, 30000)) return;
+        var note = $("#checkinReqNote").value;
+        var label = this.textContent;
+        try{
+          var geo = centreGeo();
+          var pos = await getPositionWithRetry(function(n, total){
+            this.textContent = n === 1 ? "Checking location…" : "Checking location again (" + n + "/" + total + ")…";
+          }.bind(this));
+          if (!pos.error){
+            var d = distM(pos.lat, pos.lng, geo.lat, geo.lng);
+            if (d <= geo.radiusM){
+              requestCloseSheet("checkinreq", closeCheckinReq);
+              await doSelfCheckIn();
+              return;
+            }
+            openCheckinReq("outside", d, pos);
+          } else {
+            openCheckinReq(pos.error, null, pos);
+          }
+          $("#checkinReqNote").value = note;
+        }catch(e){ toast("Couldn't save attendance — try again"); }
+        finally { this.textContent = label; }
+      });
       $("#checkinReqBackdrop").addEventListener("click", function(){ requestCloseSheet("checkinreq", closeCheckinReq); });
       $("#checkinReqSubmit").addEventListener("click", async function(){
         if (guardTap(this)) return;
@@ -4534,7 +4590,7 @@
         var geo = centreGeo();
         var hint;
         if (reason === "outside") hint = "You're " + distanceM + " m from the centre (area: " + geo.radiusM + " m). Send a request with the reason — your Manager will approve the check-out.";
-        else if (reason === "denied") hint = "Location access is off, so your position couldn't be checked. Send a request with the reason — your Manager will approve the check-out.";
+        else if (reason === "denied") hint = "Location access is off, so your position couldn't be checked. Turn location ON in your phone settings, then tap Try location again — or send a request with the reason and your Manager will approve the check-out.";
         else hint = "Your location couldn't be read. Send a request with the reason — your Manager will approve the check-out.";
         $("#checkoutReqHint").textContent = hint;
         $("#checkoutReqNote").value = reason === "denied" ? "I am checking out but my location access is off" : reason === "outside" ? "I am checking out from outside the centre area" : "I am checking out but my location couldn't be read";
@@ -4545,6 +4601,30 @@
       function closeCheckoutReq(){ hidePickerWrap(checkoutReqWrapSheet); }
       attachSheetDrag(checkoutReqWrapSheet, function(){ requestCloseSheet("checkoutreq", closeCheckoutReq); });
       $("#checkoutReqCancel").addEventListener("click", function(){ requestCloseSheet("checkoutreq", closeCheckoutReq); });
+      $("#checkoutReqRetry").addEventListener("click", async function(){
+        if (guardTap(this, 30000)) return;
+        var note = $("#checkoutReqNote").value;
+        var label = this.textContent;
+        try{
+          var geo = centreGeo();
+          var pos = await getPositionWithRetry(function(n, total){
+            this.textContent = n === 1 ? "Checking location…" : "Checking location again (" + n + "/" + total + ")…";
+          }.bind(this));
+          if (!pos.error){
+            var d = distM(pos.lat, pos.lng, geo.lat, geo.lng);
+            if (d <= geo.radiusM){
+              requestCloseSheet("checkoutreq", closeCheckoutReq);
+              await doSelfCheckOut();
+              return;
+            }
+            openCheckoutReq("outside", d, pos);
+          } else {
+            openCheckoutReq(pos.error, null, pos);
+          }
+          $("#checkoutReqNote").value = note;
+        }catch(e){ toast("Couldn't save attendance — try again"); }
+        finally { this.textContent = label; }
+      });
       $("#checkoutReqBackdrop").addEventListener("click", function(){ requestCloseSheet("checkoutreq", closeCheckoutReq); });
       $("#checkoutReqSubmit").addEventListener("click", async function(){
         if (guardTap(this)) return;
