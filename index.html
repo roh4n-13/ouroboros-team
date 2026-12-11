@@ -420,9 +420,9 @@
 
       /* ---------- Tap-to-update popup ----------
          Big and centred so nobody misses a new version. Sits above
-         sheets/pickers (75) and below the toast (80). "Later"
-         dismisses it for this session only — it returns on the
-         next app open while the update is still waiting. */
+         sheets/pickers (75) and below the toast (80). Update is
+         compulsory (Rohan, 11 Dec 2026): no Later button, the
+         popup stays until Update now is tapped. */
       .update-wrap{
         position:absolute; inset:0; z-index:78;
         display:flex; align-items:center; justify-content:center;
@@ -456,11 +456,6 @@
         transition:transform .18s var(--ease);
       }
       .update-btn:active{ transform:scale(.97); }
-      .update-later{
-        width:100%; height:2.75rem; margin-top:0.375rem;
-        font-size:0.9375rem; font-weight:600; color:var(--sec);
-      }
-      .update-later:active{ opacity:.55; }
 
       /* ---------- full-screen photo viewer ----------
          Always dark, whatever the app theme: near-black surround,
@@ -1985,7 +1980,6 @@
           <p class="update-title">New version available</p>
           <p class="update-sub">Tap Update to get the latest version. Your login and data stay safe.</p>
           <button class="update-btn" id="updateBtn" type="button">Update now</button>
-          <button class="update-later" id="updateLater" type="button">Later</button>
         </div>
       </div>
 
@@ -2577,10 +2571,9 @@
          reloads once, so nobody has to uninstall or close the
          app from recents to get an update. First install never
          shows the banner and never reloads. */
-      var swReg = null, swWaiting = null, swUpdateTapped = false, swLastCheck = 0, swUpdateDismissed = false;
+      var swReg = null, swWaiting = null, swUpdateTapped = false, swLastCheck = 0;
       function showUpdateBanner(worker){
         swWaiting = worker;
-        if (swUpdateDismissed) return;
         var el = $("#updateWrap");
         if (el) el.classList.add("show");
       }
@@ -2622,14 +2615,6 @@
           if (!document.hidden) checkForUpdate();
         });
         window.addEventListener("focus", checkForUpdate);
-        var updateLater = $("#updateLater");
-        if (updateLater) updateLater.addEventListener("click", function(){
-          /* Dismiss for this session only — the popup returns on
-             the next app open while the update is still waiting. */
-          swUpdateDismissed = true;
-          var wrap = $("#updateWrap");
-          if (wrap) wrap.classList.remove("show");
-        });
         var updateBtn = $("#updateBtn");
         if (updateBtn) updateBtn.addEventListener("click", function(){
           updateBtn.textContent = "Updating…";
