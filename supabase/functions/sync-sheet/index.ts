@@ -298,6 +298,7 @@ const PEOPLE: Array<[string, string]> = [
   ["Khushil", "khubu94@gmail.com"],
   ["Prakash", "shuklaprakash105@gmail.com"],
   ["Ashish", "daveashishkumar2710@gmail.com"],
+  ["Khushboo", ""],
   ["Rahul", ""],
   ["Chirag", ""],
   ["Deviba", ""],
