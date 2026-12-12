@@ -392,7 +392,7 @@ async function ensureMonthTab(sheetId: string, token: string, year: number, mont
   rows.push([]);
   rows.push(["Email List"]);
   PEOPLE.forEach(([n, e]) => rows.push([n, e]));
-  await sheetsValuesUpdate(sheetId, token, `${title}!A1:AB70`, rows);
+  await sheetsValuesUpdate(sheetId, token, `${title}!A1:AD70`, rows);
 
   const dark = { red: 0.11, green: 0.11, blue: 0.12 };
   const gold = { red: 0.83, green: 0.63, blue: 0.14 };
@@ -400,16 +400,16 @@ async function ensureMonthTab(sheetId: string, token: string, year: number, mont
   const reqs: unknown[] = [];
   const style = (r1: number, r2: number, c1: number, c2: number, fmt: unknown, fields: string) =>
     reqs.push({ repeatCell: { range: { sheetId: sh, startRowIndex: r1, endRowIndex: r2, startColumnIndex: c1, endColumnIndex: c2 }, cell: { userEnteredFormat: fmt }, fields } });
-  style(0, 1, 0, 28, { backgroundColor: dark, textFormat: { bold: true, fontSize: 15, foregroundColor: white }, verticalAlignment: "MIDDLE" }, "userEnteredFormat(backgroundColor,textFormat,verticalAlignment)");
-  style(1, 2, 0, 28, { backgroundColor: gold, textFormat: { bold: true, fontSize: 11, foregroundColor: dark }, verticalAlignment: "MIDDLE" }, "userEnteredFormat(backgroundColor,textFormat,verticalAlignment)");
-  style(2, 3, 0, 28, { backgroundColor: dark, textFormat: { bold: true, fontSize: 10, foregroundColor: white }, horizontalAlignment: "CENTER" }, "userEnteredFormat(backgroundColor,textFormat,horizontalAlignment)");
-  style(3, 4, 0, 28, { backgroundColor: { red: 0.18, green: 0.18, blue: 0.20 }, textFormat: { bold: true, fontSize: 9, foregroundColor: gold }, horizontalAlignment: "CENTER" }, "userEnteredFormat(backgroundColor,textFormat,horizontalAlignment)");
+  style(0, 1, 0, 30, { backgroundColor: dark, textFormat: { bold: true, fontSize: 15, foregroundColor: white }, verticalAlignment: "MIDDLE" }, "userEnteredFormat(backgroundColor,textFormat,verticalAlignment)");
+  style(1, 2, 0, 30, { backgroundColor: gold, textFormat: { bold: true, fontSize: 11, foregroundColor: dark }, verticalAlignment: "MIDDLE" }, "userEnteredFormat(backgroundColor,textFormat,verticalAlignment)");
+  style(2, 3, 0, 30, { backgroundColor: dark, textFormat: { bold: true, fontSize: 10, foregroundColor: white }, horizontalAlignment: "CENTER" }, "userEnteredFormat(backgroundColor,textFormat,horizontalAlignment)");
+  style(3, 4, 0, 30, { backgroundColor: { red: 0.18, green: 0.18, blue: 0.20 }, textFormat: { bold: true, fontSize: 9, foregroundColor: gold }, horizontalAlignment: "CENTER" }, "userEnteredFormat(backgroundColor,textFormat,horizontalAlignment)");
   style(4, last, 0, 2, { backgroundColor: { red: 0.97, green: 0.95, blue: 0.90 }, textFormat: { bold: true, fontSize: 10 }, horizontalAlignment: "CENTER" }, "userEnteredFormat(backgroundColor,textFormat,horizontalAlignment)");
-  style(4, last, 2, 28, { horizontalAlignment: "CENTER", textFormat: { fontSize: 10 } }, "userEnteredFormat(horizontalAlignment,textFormat)");
-  style(last, last + 7, 2, 28, { backgroundColor: { red: 0.96, green: 0.94, blue: 0.90 }, textFormat: { bold: true, fontSize: 10 }, horizontalAlignment: "CENTER" }, "userEnteredFormat(backgroundColor,textFormat,horizontalAlignment)");
+  style(4, last, 2, 30, { horizontalAlignment: "CENTER", textFormat: { fontSize: 10 } }, "userEnteredFormat(horizontalAlignment,textFormat)");
+  style(last, last + 7, 2, 30, { backgroundColor: { red: 0.96, green: 0.94, blue: 0.90 }, textFormat: { bold: true, fontSize: 10 }, horizontalAlignment: "CENTER" }, "userEnteredFormat(backgroundColor,textFormat,horizontalAlignment)");
   style(last, last + 7, 0, 2, { backgroundColor: dark, textFormat: { bold: true, fontSize: 10, foregroundColor: white } }, "userEnteredFormat(backgroundColor,textFormat)");
   const border = { style: "SOLID", color: { red: 0.85, green: 0.85, blue: 0.85 } };
-  reqs.push({ updateBorders: { range: { sheetId: sh, startRowIndex: 2, endRowIndex: last + 7, startColumnIndex: 0, endColumnIndex: 28 }, top: border, bottom: border, left: border, right: border, innerHorizontal: border, innerVertical: border } });
+  reqs.push({ updateBorders: { range: { sheetId: sh, startRowIndex: 2, endRowIndex: last + 7, startColumnIndex: 0, endColumnIndex: 30 }, top: border, bottom: border, left: border, right: border, innerHorizontal: border, innerVertical: border } });
   PEOPLE.forEach((_, pi) => {
     reqs.push({ mergeCells: { range: { sheetId: sh, startRowIndex: 2, endRowIndex: 3, startColumnIndex: 2 + pi * 2, endColumnIndex: 4 + pi * 2 }, mergeType: "MERGE_ALL" } });
     for (let r = last; r < last + 7; r++) {
@@ -419,13 +419,13 @@ async function ensureMonthTab(sheetId: string, token: string, year: number, mont
   const cf = (formula: string, bg: unknown, fg?: unknown, c1 = 2) => {
     const fmt: Record<string, unknown> = { backgroundColor: bg };
     if (fg) fmt.textFormat = { foregroundColor: fg, bold: true };
-    reqs.push({ addConditionalFormatRule: { rule: { ranges: [{ sheetId: sh, startRowIndex: 4, endRowIndex: last, startColumnIndex: c1, endColumnIndex: 28 }], booleanRule: { condition: { type: "CUSTOM_FORMULA", values: [{ userEnteredValue: formula }] }, format: fmt } }, index: 0 } });
+    reqs.push({ addConditionalFormatRule: { rule: { ranges: [{ sheetId: sh, startRowIndex: 4, endRowIndex: last, startColumnIndex: c1, endColumnIndex: 30 }], booleanRule: { condition: { type: "CUSTOM_FORMULA", values: [{ userEnteredValue: formula }] }, format: fmt } }, index: 0 } });
   };
   cf('=LEFT(C5,8)="On Leave"', { red: 1, green: 0.85, blue: 0.6 });
   cf('=C5="Absent"', { red: 0.98, green: 0.75, blue: 0.75 }, { red: 0.6, green: 0, blue: 0 });
   cf('=C5="Half Day"', { red: 0.85, green: 0.9, blue: 1 }, { red: 0.1, green: 0.2, blue: 0.6 });
   cf('=AND(ISNUMBER(C5),D5="",$A5<TODAY())', { red: 0.98, green: 0.6, blue: 0.6 }, undefined, 3);
-  for (let i = 0; i < 28; i++) {
+  for (let i = 0; i < 30; i++) {
     reqs.push({ updateDimensionProperties: { range: { sheetId: sh, dimension: "COLUMNS", startIndex: i, endIndex: i + 1 }, properties: { pixelSize: i === 0 ? 100 : i === 1 ? 48 : 64 }, fields: "pixelSize" } });
   }
   reqs.push({ updateSheetProperties: { properties: { sheetId: sh, gridProperties: { frozenRowCount: 4, frozenColumnCount: 2 } }, fields: "gridProperties(frozenRowCount,frozenColumnCount)" } });
@@ -451,7 +451,7 @@ async function syncMatrixMonth(
   (profRows as Record<string, unknown>[]).forEach((p) => { if (typeof p.id === "string") nameById[p.id] = String(p.name ?? ""); });
   const colByName: Record<string, number> = {};
   PEOPLE.forEach(([n], pi) => { colByName[n] = 3 + pi * 2; });
-  const grid: string[][] = Array.from({ length: ndays }, () => Array(26).fill(""));
+  const grid: string[][] = Array.from({ length: ndays }, () => Array(28).fill(""));
   (leaveRows as Record<string, unknown>[]).forEach((lr) => {
     const col = colByName[nameById[String(lr.user_id)] ?? ""];
     if (!col) return;
@@ -472,7 +472,7 @@ async function syncMatrixMonth(
     grid[d - 1][col - 3] = fmtTimeIST(a.check_in_at as string | null);
     grid[d - 1][col - 2] = fmtTimeIST(a.check_out_at as string | null);
   });
-  await sheetsValuesUpdate(sheetId, token, `${title}!C5:AB${4 + ndays}`, grid);
+  await sheetsValuesUpdate(sheetId, token, `${title}!C5:AD${4 + ndays}`, grid);
 }
 
 
