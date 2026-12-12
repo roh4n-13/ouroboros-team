@@ -280,6 +280,192 @@ async function sheetsAppend(
   }
 }
 
+
+// ---- Matrix month-tab sync (Rohan, 2026-12-12) ----
+// One tab per month ("Dec 2026"), dates down the left, people across
+// the top with In/Out columns, no numbering. A missing month tab is
+// created with the full format; every webhook also backfills that
+// whole month from the database, so old data lands in the new format
+// and any missed sync self-heals on the next check-in/out.
+const PEOPLE: Array<[string, string]> = [
+  ["Rohan", "heyroh4n@gmail.com"],
+  ["Mayur", "barotm486@gmail.com"],
+  ["Tejas", "dhruvimsapariya41040@gmail.com"],
+  ["Pragati", "pragatis2003@gmail.com"],
+  ["Shyam", "shyam137922@gmail.com"],
+  ["Harsh", "harshprij05@gmail.com"],
+  ["Naina", "nayanachavda62@gmail.com"],
+  ["Khushil", "khubu94@gmail.com"],
+  ["Prakash", "shuklaprakash105@gmail.com"],
+  ["Ashish", "daveashishkumar2710@gmail.com"],
+  ["Rahul", ""],
+  ["Chirag", ""],
+  ["Deviba", ""],
+];
+const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const MONTH_NAMES = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+const DAYS = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+
+function colName(n: number): string {
+  let s = "";
+  while (n > 0) { const r = (n - 1) % 26; s = String.fromCharCode(65 + r) + s; n = Math.floor((n - 1) / 26); }
+  return s;
+}
+
+async function sheetsBatch(sheetId: string, token: string, requests: unknown[]): Promise<Record<string, unknown>> {
+  const res = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(sheetId)}:batchUpdate`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ requests }),
+  });
+  if (!res.ok) throw new Error(`sheets batchUpdate failed: HTTP ${res.status} ${(await res.text()).slice(0, 300)}`);
+  return (await res.json()) as Record<string, unknown>;
+}
+
+async function sheetsValuesUpdate(sheetId: string, token: string, range: string, values: unknown[][]): Promise<void> {
+  const url = `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(sheetId)}/values/${encodeURIComponent(range)}?valueInputOption=USER_ENTERED`;
+  const res = await fetch(url, {
+    method: "PUT",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ range, values }),
+  });
+  if (!res.ok) throw new Error(`sheets values update ${range} failed: HTTP ${res.status} ${(await res.text()).slice(0, 300)}`);
+}
+
+async function ensureMonthTab(sheetId: string, token: string, year: number, month: number): Promise<string> {
+  const title = `${MONTHS[month - 1]} ${year}`;
+  const metaRes = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(sheetId)}?fields=sheets.properties`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!metaRes.ok) throw new Error(`sheets get failed: HTTP ${metaRes.status}`);
+  const meta = (await metaRes.json()) as { sheets?: Array<{ properties: { title: string; sheetId: number } }> };
+  const existing = (meta.sheets ?? []).find((s) => s.properties.title === title);
+  if (existing) return title;
+
+  const added = await sheetsBatch(sheetId, token, [
+    { addSheet: { properties: { title, gridProperties: { rowCount: 70, columnCount: 32 } } } },
+  ]);
+  const replies = added.replies as Array<{ addSheet?: { properties: { sheetId: number } } }> | undefined;
+  const sh = replies?.[0]?.addSheet?.properties.sheetId;
+  if (typeof sh !== "number") throw new Error("addSheet returned no sheetId");
+
+  const ndays = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  const last = 4 + ndays;
+  const rows: unknown[][] = [
+    ["Ouroboros Art Hub - Internal Attendance Tracking"],
+    [`${MONTH_NAMES[month - 1]} ${year}`],
+  ];
+  const hdr: unknown[] = ["Date", "Day"];
+  PEOPLE.forEach(([n]) => hdr.push(n, ""));
+  rows.push(hdr);
+  const sub: unknown[] = ["", ""];
+  PEOPLE.forEach(() => sub.push("In Time", "Out Time"));
+  rows.push(sub);
+  for (let d = 1; d <= ndays; d++) {
+    const dow = new Date(Date.UTC(year, month - 1, d)).getUTCDay();
+    rows.push([`${d}-${MONTHS[month - 1]}-${year}`, DAYS[dow]]);
+  }
+  const summary: Array<[string, (c: string, o: string) => string]> = [
+    ["Present Days", (c) => `=COUNT(${c}5:${c}${last})+COUNTIF(${c}5:${c}${last},"Half Day")*0.5`],
+    ["Leave Days", (c) => `=COUNTIF(${c}5:${c}${last},"On Leave*")`],
+    ["Absent Days", (c) => `=COUNTIF(${c}5:${c}${last},"Absent")`],
+    ["Total Hours", (c, o) => `=ROUND(SUM(MAP(${c}5:${c}${last},${o}5:${o}${last},LAMBDA(a,b,IF(AND(ISNUMBER(a),ISNUMBER(b)),(b-a)*24,0)))),1)`],
+    ["Average Hours / Day", (c, o) => `=IF(COUNT(${c}5:${c}${last})=0,0,ROUND(SUM(MAP(${c}5:${c}${last},${o}5:${o}${last},LAMBDA(a,b,IF(AND(ISNUMBER(a),ISNUMBER(b)),(b-a)*24,0))))/COUNT(${c}5:${c}${last}),1))`],
+    ["Short Shift (<8h)", (c, o) => `=SUM(MAP(${c}5:${c}${last},${o}5:${o}${last},LAMBDA(a,b,IF(ISNUMBER(a),IF(ISNUMBER(b),IF((b-a)*24<8,1,0),0),0))))`],
+    ["Half Days", (c) => `=COUNTIF(${c}5:${c}${last},"Half Day")`],
+  ];
+  summary.forEach(([label, f]) => {
+    const row: unknown[] = [label, ""];
+    PEOPLE.forEach((_, pi) => { row.push(f(colName(3 + pi * 2), colName(4 + pi * 2)), ""); });
+    rows.push(row);
+  });
+  rows.push([]);
+  rows.push(["Email List"]);
+  PEOPLE.forEach(([n, e]) => rows.push([n, e]));
+  await sheetsValuesUpdate(sheetId, token, `${title}!A1:AB70`, rows);
+
+  const dark = { red: 0.11, green: 0.11, blue: 0.12 };
+  const gold = { red: 0.83, green: 0.63, blue: 0.14 };
+  const white = { red: 1, green: 1, blue: 1 };
+  const reqs: unknown[] = [];
+  const style = (r1: number, r2: number, c1: number, c2: number, fmt: unknown, fields: string) =>
+    reqs.push({ repeatCell: { range: { sheetId: sh, startRowIndex: r1, endRowIndex: r2, startColumnIndex: c1, endColumnIndex: c2 }, cell: { userEnteredFormat: fmt }, fields } });
+  style(0, 1, 0, 28, { backgroundColor: dark, textFormat: { bold: true, fontSize: 15, foregroundColor: white }, verticalAlignment: "MIDDLE" }, "userEnteredFormat(backgroundColor,textFormat,verticalAlignment)");
+  style(1, 2, 0, 28, { backgroundColor: gold, textFormat: { bold: true, fontSize: 11, foregroundColor: dark }, verticalAlignment: "MIDDLE" }, "userEnteredFormat(backgroundColor,textFormat,verticalAlignment)");
+  style(2, 3, 0, 28, { backgroundColor: dark, textFormat: { bold: true, fontSize: 10, foregroundColor: white }, horizontalAlignment: "CENTER" }, "userEnteredFormat(backgroundColor,textFormat,horizontalAlignment)");
+  style(3, 4, 0, 28, { backgroundColor: { red: 0.18, green: 0.18, blue: 0.20 }, textFormat: { bold: true, fontSize: 9, foregroundColor: gold }, horizontalAlignment: "CENTER" }, "userEnteredFormat(backgroundColor,textFormat,horizontalAlignment)");
+  style(4, last, 0, 2, { backgroundColor: { red: 0.97, green: 0.95, blue: 0.90 }, textFormat: { bold: true, fontSize: 10 }, horizontalAlignment: "CENTER" }, "userEnteredFormat(backgroundColor,textFormat,horizontalAlignment)");
+  style(4, last, 2, 28, { horizontalAlignment: "CENTER", textFormat: { fontSize: 10 } }, "userEnteredFormat(horizontalAlignment,textFormat)");
+  style(last, last + 7, 2, 28, { backgroundColor: { red: 0.96, green: 0.94, blue: 0.90 }, textFormat: { bold: true, fontSize: 10 }, horizontalAlignment: "CENTER" }, "userEnteredFormat(backgroundColor,textFormat,horizontalAlignment)");
+  style(last, last + 7, 0, 2, { backgroundColor: dark, textFormat: { bold: true, fontSize: 10, foregroundColor: white } }, "userEnteredFormat(backgroundColor,textFormat)");
+  const border = { style: "SOLID", color: { red: 0.85, green: 0.85, blue: 0.85 } };
+  reqs.push({ updateBorders: { range: { sheetId: sh, startRowIndex: 2, endRowIndex: last + 7, startColumnIndex: 0, endColumnIndex: 28 }, top: border, bottom: border, left: border, right: border, innerHorizontal: border, innerVertical: border } });
+  PEOPLE.forEach((_, pi) => {
+    reqs.push({ mergeCells: { range: { sheetId: sh, startRowIndex: 2, endRowIndex: 3, startColumnIndex: 2 + pi * 2, endColumnIndex: 4 + pi * 2 }, mergeType: "MERGE_ALL" } });
+    for (let r = last; r < last + 7; r++) {
+      reqs.push({ mergeCells: { range: { sheetId: sh, startRowIndex: r, endRowIndex: r + 1, startColumnIndex: 2 + pi * 2, endColumnIndex: 4 + pi * 2 }, mergeType: "MERGE_ALL" } });
+    }
+  });
+  const cf = (formula: string, bg: unknown, fg?: unknown, c1 = 2) => {
+    const fmt: Record<string, unknown> = { backgroundColor: bg };
+    if (fg) fmt.textFormat = { foregroundColor: fg, bold: true };
+    reqs.push({ addConditionalFormatRule: { rule: { ranges: [{ sheetId: sh, startRowIndex: 4, endRowIndex: last, startColumnIndex: c1, endColumnIndex: 28 }], booleanRule: { condition: { type: "CUSTOM_FORMULA", values: [{ userEnteredValue: formula }] }, format: fmt } }, index: 0 } });
+  };
+  cf('=LEFT(C5,8)="On Leave"', { red: 1, green: 0.85, blue: 0.6 });
+  cf('=C5="Absent"', { red: 0.98, green: 0.75, blue: 0.75 }, { red: 0.6, green: 0, blue: 0 });
+  cf('=C5="Half Day"', { red: 0.85, green: 0.9, blue: 1 }, { red: 0.1, green: 0.2, blue: 0.6 });
+  cf('=AND(ISNUMBER(C5),D5="",$A5<TODAY())', { red: 0.98, green: 0.6, blue: 0.6 }, undefined, 3);
+  for (let i = 0; i < 28; i++) {
+    reqs.push({ updateDimensionProperties: { range: { sheetId: sh, dimension: "COLUMNS", startIndex: i, endIndex: i + 1 }, properties: { pixelSize: i === 0 ? 100 : i === 1 ? 48 : 64 }, fields: "pixelSize" } });
+  }
+  reqs.push({ updateSheetProperties: { properties: { sheetId: sh, gridProperties: { frozenRowCount: 4, frozenColumnCount: 2 } }, fields: "gridProperties(frozenRowCount,frozenColumnCount)" } });
+  await sheetsBatch(sheetId, token, reqs);
+  return title;
+}
+
+async function syncMatrixMonth(
+  sheetId: string, token: string, supabaseUrl: string, serviceRoleKey: string, workDate: string,
+): Promise<void> {
+  const year = Number(workDate.slice(0, 4));
+  const month = Number(workDate.slice(5, 7));
+  const title = await ensureMonthTab(sheetId, token, year, month);
+  const mStart = `${workDate.slice(0, 7)}-01`;
+  const ndays = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  const mEnd = `${workDate.slice(0, 7)}-${String(ndays).padStart(2, "0")}`;
+  const [attRows, profRows, leaveRows] = await Promise.all([
+    sbGet(supabaseUrl, serviceRoleKey, `/rest/v1/attendance?work_date=gte.${mStart}&work_date=lte.${mEnd}&select=user_id,work_date,check_in_at,check_out_at`),
+    sbGet(supabaseUrl, serviceRoleKey, `/rest/v1/profiles?select=id,name`),
+    sbGet(supabaseUrl, serviceRoleKey, `/rest/v1/leave_requests?status=eq.approved&date_from=lte.${mEnd}&date_to=gte.${mStart}&select=user_id,date_from,date_to,reason`),
+  ]);
+  const nameById: Record<string, string> = {};
+  (profRows as Record<string, unknown>[]).forEach((p) => { if (typeof p.id === "string") nameById[p.id] = String(p.name ?? ""); });
+  const colByName: Record<string, number> = {};
+  PEOPLE.forEach(([n], pi) => { colByName[n] = 3 + pi * 2; });
+  const grid: string[][] = Array.from({ length: ndays }, () => Array(26).fill(""));
+  (leaveRows as Record<string, unknown>[]).forEach((lr) => {
+    const col = colByName[nameById[String(lr.user_id)] ?? ""];
+    if (!col) return;
+    const from = String(lr.date_from).slice(0, 10);
+    const to = String(lr.date_to).slice(0, 10);
+    const reason = String(lr.reason ?? "").trim();
+    const label = reason ? `On Leave (${reason})` : "On Leave";
+    for (let d = 1; d <= ndays; d++) {
+      const ds = `${workDate.slice(0, 7)}-${String(d).padStart(2, "0")}`;
+      if (ds >= from && ds <= to) { grid[d - 1][col - 3] = label; grid[d - 1][col - 2] = label; }
+    }
+  });
+  (attRows as Record<string, unknown>[]).forEach((a) => {
+    const col = colByName[nameById[String(a.user_id)] ?? ""];
+    if (!col) return;
+    const d = Number(String(a.work_date).slice(8, 10));
+    if (d < 1 || d > ndays) return;
+    grid[d - 1][col - 3] = fmtTimeIST(a.check_in_at as string | null);
+    grid[d - 1][col - 2] = fmtTimeIST(a.check_out_at as string | null);
+  });
+  await sheetsValuesUpdate(sheetId, token, `${title}!C5:AB${4 + ndays}`, grid);
+}
+
+
 export async function handler(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
@@ -406,11 +592,13 @@ export async function handler(req: Request): Promise<Response> {
       await sheetsUpdate(sheetId, token, `A${foundRow}:F${foundRow}`, [
         [row.date, row.name, row.team, row.checkIn, row.checkOut, row.total],
       ]);
+      await syncMatrixMonth(sheetId, token, supabaseUrl, serviceRoleKey, row.date);
       return json(200, { result: "updated", row: foundRow, date: row.date, name: row.name });
     }
     await sheetsAppend(sheetId, token, [
       [row.date, row.name, row.team, row.checkIn, row.checkOut, row.total],
     ]);
+    await syncMatrixMonth(sheetId, token, supabaseUrl, serviceRoleKey, row.date);
     return json(200, { result: "appended", date: row.date, name: row.name });
   } catch (err) {
     // Generic error only: the detail (URLs, tokens, row contents)
