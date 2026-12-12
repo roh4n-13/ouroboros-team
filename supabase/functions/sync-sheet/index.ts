@@ -340,7 +340,16 @@ async function ensureMonthTab(sheetId: string, token: string, year: number, mont
   if (!metaRes.ok) throw new Error(`sheets get failed: HTTP ${metaRes.status}`);
   const meta = (await metaRes.json()) as { sheets?: Array<{ properties: { title: string; sheetId: number } }> };
   const existing = (meta.sheets ?? []).find((s) => s.properties.title === title);
-  if (existing) return title;
+  if (existing) {
+    // A tab with this name may pre-date the matrix format (the old
+    // nightly export made a transposed "Dec 2026"). Ours has the
+    // centre title in A1; anything else is renamed aside, untouched.
+    const a1 = await sheetsGet(sheetId, token, `${title}!A1`);
+    if (String(a1[0]?.[0] ?? "").includes("Ouroboros Art Hub")) return title;
+    await sheetsBatch(sheetId, token, [
+      { updateSheetProperties: { properties: { sheetId: existing.properties.sheetId, title: `${title} (old)` }, fields: "title" } },
+    ]);
+  }
 
   const added = await sheetsBatch(sheetId, token, [
     { addSheet: { properties: { title, gridProperties: { rowCount: 70, columnCount: 32 } } } },
