@@ -7201,11 +7201,11 @@
           .map(function(p){ return { id:p.id, name:p.name }; });
       }
       var QA_PRIORITIES = ["Urgent", "Normal", "Low"];
-      var qa = { team:"Art", assignee:"", status:"", due:null, dueNone:true, priority:"Normal", afterPhotoRequired:false }; /* due:null is the stored form — the wiring step maps it to deadline=NULL, due_time=NULL (S-18). */
+      var qa = { team:"Art", assignee:"", assignees:[], status:"", due:null, dueNone:true, priority:"Normal", afterPhotoRequired:false }; /* due:null is the stored form — the wiring step maps it to deadline=NULL, due_time=NULL (S-18). */
       var PICK_CHECK = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12.5l5 5 10-11"/></svg>';
       function renderQA(){
         $("#qaTeamVal").textContent = qa.team;
-        $("#qaAssignVal").textContent = qa.assignee ? qa.assignee : "Pick someone";
+        $("#qaAssignVal").textContent = qa.assignees.length ? (qa.assignees.length === 1 ? qa.assignees[0] : qa.assignees.length + " people: " + qa.assignees.join(", ")) : "Pick someone";
         $("#qaDueVal").textContent = qa.due === null ? "No due date" : qa.due;
         var chip = $("#qaPrioChip");
         chip.textContent = qa.priority;
@@ -7240,6 +7240,7 @@
               if (qa.team !== t){
                 qa.team = t;
                 qa.assignee = "";
+                qa.assignees = [];
                 qa.status = "";
               }
             });
@@ -7251,11 +7252,25 @@
             opts.innerHTML = '<p class="sub" style="padding:0.5rem 0.125rem;">No members in this team yet.</p>';
           }
           qaList.forEach(function(m){
-            addOpt('<span class="grow">' + esc(m.name) + '</span>', m.name === qa.assignee, function(){
-              qa.assignee = m.name;
+            var b = document.createElement("button");
+            b.className = "picker-opt" + (qa.assignees.indexOf(m.name) >= 0 ? " sel" : "");
+            b.innerHTML = '<span class="grow">' + esc(m.name) + '</span><span class="pcheck">' + PICK_CHECK + '</span>';
+            b.addEventListener("click", function(){
+              var i = qa.assignees.indexOf(m.name);
+              if (i >= 0) qa.assignees.splice(i, 1); else qa.assignees.push(m.name);
+              qa.assignee = qa.assignees[0] || "";
               qa.status = "";
+              b.classList.toggle("sel", qa.assignees.indexOf(m.name) >= 0);
+              renderQA();
             });
+            opts.appendChild(b);
           });
+          var doneBtn = document.createElement("button");
+          doneBtn.className = "btn accent";
+          doneBtn.style.marginTop = "0.75rem";
+          doneBtn.textContent = "Done";
+          doneBtn.addEventListener("click", function(){ renderQA(); requestCloseSheet("picker", closePicker); });
+          opts.appendChild(doneBtn);
         } else if (kind === "priority"){
           title.textContent = "Priority";
           QA_PRIORITIES.forEach(function(p){
@@ -7629,13 +7644,13 @@
           $("#qaInput").focus();
           return;
         }
-        if (!qa.assignee){
+        if (!qa.assignees.length){
           toast("Pick someone to assign to");
           return;
         }
-        var assigneeProfile = profilesByName[qa.assignee];
+        var assigneeProfiles = qa.assignees.map(function(n){ return profilesByName[n]; }).filter(Boolean);
         var teamRow = teamByName(qa.team);
-        if (!assigneeProfile || !teamRow){
+        if (!assigneeProfiles.length || !teamRow){
           toast("Pick a team and member first");
           return;
         }
@@ -7645,21 +7660,26 @@
         var deadline = qa.dueNone ? null : dstr(dueSel.y, dueSel.m, dueSel.d);
         var dueTime = qa.dueNone ? null : ((dueSel.h < 10 ? "0" : "") + dueSel.h + ":" + (dueSel.min < 10 ? "0" : "") + dueSel.min);
         try{
-          var ins = await sb.from("tasks").insert({ title:title, description:desc, team_id:teamRow.id, assignee_id:assigneeProfile.id, assigned_by_id:currentUser.id, deadline:deadline, due_time:dueTime, priority:qa.priority, after_photo_required:qa.afterPhotoRequired, status:"assigned" }).select("id").single();
-          if (ins.error) throw ins.error;
-          var taskId = ins.data.id;
-          if (qaPhotoBlob){
-            try{
-              await uploadPhoto(teamRow.id + "/" + taskId + "/before.jpg", qaPhotoBlob);
-              await sb.from("tasks").update({ before_photo_path: teamRow.id + "/" + taskId + "/before.jpg" }).eq("id", taskId);
-            }catch(pe){ toast("Task assigned, but the before photo didn't upload"); }
+          var taskIds = [];
+          for (var ai = 0; ai < assigneeProfiles.length; ai++){
+            var assigneeProfile = assigneeProfiles[ai];
+            var ins = await sb.from("tasks").insert({ title:title, description:desc, team_id:teamRow.id, assignee_id:assigneeProfile.id, assigned_by_id:currentUser.id, deadline:deadline, due_time:dueTime, priority:qa.priority, after_photo_required:qa.afterPhotoRequired, status:"assigned" }).select("id").single();
+            if (ins.error) throw ins.error;
+            var taskId = ins.data.id;
+            taskIds.push(taskId);
+            if (qaPhotoBlob){
+              try{
+                await uploadPhoto(teamRow.id + "/" + taskId + "/before.jpg", qaPhotoBlob);
+                await sb.from("tasks").update({ before_photo_path: teamRow.id + "/" + taskId + "/before.jpg" }).eq("id", taskId);
+              }catch(pe){ toast("Task assigned, but the before photo didn't upload"); }
+            }
+            if (qaChecklist.length){
+              var crows = qaChecklist.map(function(text, i){ return { task_id:taskId, text:text, is_done:false, position:i, created_by:currentUser.id }; });
+              await sb.from("task_checklist_items").insert(crows);
+            }
+            await logActivity(taskId, "assigned", "Assigned to " + assigneeProfile.name + " by " + persona().name);
+            await notifyUsers([assigneeProfile.id], "assigned", persona().name + ' assigned you "' + title + '"', { task_id:taskId });
           }
-          if (qaChecklist.length){
-            var crows = qaChecklist.map(function(text, i){ return { task_id:taskId, text:text, is_done:false, position:i, created_by:currentUser.id }; });
-            await sb.from("task_checklist_items").insert(crows);
-          }
-          await logActivity(taskId, "assigned", "Assigned to " + assigneeProfile.name + " by " + persona().name);
-          await notifyUsers([assigneeProfile.id], "assigned", persona().name + ' assigned you "' + title + '"', { task_id:taskId });
           await loadAll();
           $("#qaInput").value = "";
           $("#qaDesc").value = "";
@@ -7681,7 +7701,7 @@
             closeSheet();
             navTo("tasks");
           }
-          toast("Task assigned to " + qa.assignee);
+          toast("Task assigned to " + qa.assignees.join(", "));
         }catch(e){
           assignBtn.textContent = "Assign task";
           toast("Couldn't assign the task — try again");
