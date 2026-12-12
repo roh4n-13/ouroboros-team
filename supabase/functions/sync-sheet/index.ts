@@ -346,9 +346,14 @@ async function ensureMonthTab(sheetId: string, token: string, year: number, mont
     // nightly export made a transposed "Dec 2026"). Ours has the
     // centre title in A1; anything else is renamed aside, untouched.
     const a1 = await sheetsGet(sheetId, token, `${title}!A1`);
-    if (String(a1[0]?.[0] ?? "").includes("Ouroboros Art Hub")) return title;
+    const hdr = await sheetsGet(sheetId, token, `${title}!A3:AD3`);
+    const names = (hdr[0] ?? []).map((x) => String(x ?? ""));
+    if (String(a1[0]?.[0] ?? "").includes("Ouroboros Art Hub") && names.includes("Khushboo")) return title;
+    const taken = new Set((meta.sheets ?? []).map((x) => x.properties.title));
+    let aside = `${title} (old)`;
+    if (taken.has(aside)) aside = `${title} (old 2)`;
     await sheetsBatch(sheetId, token, [
-      { updateSheetProperties: { properties: { sheetId: existing.properties.sheetId, title: `${title} (old)` }, fields: "title" } },
+      { updateSheetProperties: { properties: { sheetId: existing.properties.sheetId, title: aside }, fields: "title" } },
     ]);
   }
 
