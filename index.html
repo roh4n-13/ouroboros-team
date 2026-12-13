@@ -1893,6 +1893,18 @@
         </div>
       </div>
 
+      <!-- ================= LOCATION PERMISSION (first sign-in) ================= -->
+      <div class="picker-wrap" id="locAskWrap">
+        <div class="picker-backdrop" id="locAskBackdrop"></div>
+        <div class="picker" role="dialog" aria-label="Allow location">
+          <div class="grabber"></div>
+          <p class="picker-title">Allow location</p>
+          <p class="move-hint">Check-in and check-out use your location to confirm you are at the centre. Allow it once and daily check-in stays one tap.</p>
+          <button class="btn accent" id="locAskEnable" style="margin-top:1rem;">Allow location</button>
+          <button class="picker-cancel" id="locAskLater">Not now</button>
+        </div>
+      </div>
+
       <!-- ================= LEAVE CALENDAR (same custom calendar as the Due picker) ================= -->
       <div class="picker-wrap" id="leaveCalWrap">
         <div class="picker-backdrop" id="lcBackdrop"></div>
@@ -2504,15 +2516,55 @@
          prompt shows properly. */
       function maybeAskPush(){
         try{
-          if (!("Notification" in window) || !("serviceWorker" in navigator) || !("PushManager" in window)) return;
-          if (Notification.permission !== "default") return;
-          if (localStorage.getItem("ttPushAsked")) return;
+          if (!("Notification" in window) || !("serviceWorker" in navigator) || !("PushManager" in window)){ maybeAskLocation(); return; }
+          if (Notification.permission !== "default"){ maybeAskLocation(); return; }
+          if (localStorage.getItem("ttPushAsked")){ maybeAskLocation(); return; }
           setTimeout(function(){ showPickerWrap($("#pushAskWrap")); }, 900);
+        }catch(e){ maybeAskLocation(); }
+      }
+      /* Location permission, asked the same way right after the
+         notification sheet (Rohan, 13 Dec 2026): members could not
+         find a Location entry in phone Settings for the installed
+         app, so the app asks itself. Only when the browser state is
+         still "prompt" and we have not asked on this device. */
+      function maybeAskLocation(){
+        try{
+          if (!("geolocation" in navigator)) return;
+          if (localStorage.getItem("ttLocAsked")) return;
+          var show = function(){ setTimeout(function(){ showPickerWrap($("#locAskWrap")); }, 700); };
+          if (navigator.permissions && navigator.permissions.query){
+            navigator.permissions.query({ name:"geolocation" }).then(function(st){
+              if (st.state === "prompt") show();
+              else { try{ localStorage.setItem("ttLocAsked", "1"); }catch(e){} }
+            }).catch(show);
+          } else show();
         }catch(e){}
       }
+      $("#locAskEnable").addEventListener("click", function(){
+        try{ localStorage.setItem("ttLocAsked", "1"); }catch(e){}
+        hidePickerWrap($("#locAskWrap"));
+        if (!("geolocation" in navigator)){ toast("Location isn't supported on this phone"); return; }
+        navigator.geolocation.getCurrentPosition(
+          function(){ toast("Location allowed — check-in is ready"); },
+          function(err){
+            if (err && err.code === 1) toast("Location is blocked — allow it in Chrome site settings");
+            else toast("Couldn't read location — turn phone Location ON and try check-in");
+          },
+          { enableHighAccuracy:true, timeout:15000, maximumAge:0 }
+        );
+      });
+      $("#locAskLater").addEventListener("click", function(){
+        try{ localStorage.setItem("ttLocAsked", "1"); }catch(e){}
+        hidePickerWrap($("#locAskWrap"));
+      });
+      $("#locAskBackdrop").addEventListener("click", function(){
+        try{ localStorage.setItem("ttLocAsked", "1"); }catch(e){}
+        hidePickerWrap($("#locAskWrap"));
+      });
       $("#pushAskEnable").addEventListener("click", async function(){
         try{ localStorage.setItem("ttPushAsked", "1"); }catch(e){}
         hidePickerWrap($("#pushAskWrap"));
+        maybeAskLocation();
         if (!window.TeamTaskPush){ toast("Notifications aren't ready yet"); return; }
         if (!currentUser || !currentUser.id){ toast("Sign in first"); return; }
         var el = $("#notifState"); if (el) el.textContent = "Enabling…";
@@ -2527,10 +2579,12 @@
       $("#pushAskLater").addEventListener("click", function(){
         try{ localStorage.setItem("ttPushAsked", "1"); }catch(e){}
         hidePickerWrap($("#pushAskWrap"));
+        maybeAskLocation();
       });
       $("#pushAskBackdrop").addEventListener("click", function(){
         try{ localStorage.setItem("ttPushAsked", "1"); }catch(e){}
         hidePickerWrap($("#pushAskWrap"));
+        maybeAskLocation();
       });
       /* Notifications toggle (You tab) — user gesture only, never on load.
          Tap when Off to enable, tap when On to disable (one subscription
