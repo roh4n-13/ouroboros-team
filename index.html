@@ -3401,13 +3401,13 @@
           btn.innerHTML = '<svg class="check-pop" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12.5l5 5 10-11"/></svg> Approval requested';
         } else {
           btn.dataset.mode = "request";
-          btn.textContent = "Request approval";
+          btn.textContent = isMine(t) ? "Task done · Request approval" : "Request approval";
         }
-        /* Start task: only the assignee, only before the task is
-           started or sent for approval (status model: To Do →
-           In Progress → Submitted → Approved / Rejected). */
+        /* No Start task step (Rohan, 13 Dec 2026): the assignee goes
+           straight from To Do to Submitted with the one button above.
+           The button element and its handler stay in place, unused. */
         var startBtn = $("#startTaskBtn");
-        var showStart = isMine(t) && !t.done && !t.started && btn.dataset.mode === "request";
+        var showStart = false;
         startBtn.style.display = showStart ? "" : "none";
         btn.style.marginTop = showStart ? "0.75rem" : "1.625rem";
         /* after-photo picker on the detail screen (directly above
