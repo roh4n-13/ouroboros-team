@@ -2434,7 +2434,7 @@
         }catch(e){ var d = new Date(ts); return d.getHours() * 60 + d.getMinutes(); }
       }
       function kindLabel(kind){
-        var map = { assigned:"Task assigned", submitted:"Approval requested", approved:"Approved", rejected:"Rejected", nudge:"Nudge", overdue:"Reminder", leave_requested:"Leave requested", leave_approved:"Leave approved", leave_rejected:"Leave rejected", fix_requested:"Fix requested", fix_resolved:"Fix resolved", deadline:"Due date", due_reminder:"Due soon", checkin_requested:"Check-in requested", checkin_approved:"Check-in approved", checkin_rejected:"Check-in rejected", checkout_requested:"Check-out requested", checkout_approved:"Check-out approved", checkout_rejected:"Check-out rejected", announcement:"Announcement" };
+        var map = { assigned:"Task assigned", submitted:"Approval requested", approved:"Approved", rejected:"Rejected", nudge:"Nudge", overdue:"Reminder", leave_requested:"Leave requested", leave_approved:"Leave approved", leave_rejected:"Leave rejected", fix_requested:"Fix requested", fix_resolved:"Fix resolved", deadline:"Due date", due_reminder:"Due soon", checkin_requested:"Check-in requested", checkin_approved:"Check-in approved", checkin_rejected:"Check-in rejected", checkout_requested:"Check-out requested", checkout_approved:"Check-out approved", checkout_rejected:"Check-out rejected", checkout_reminder:"Check-out reminder", announcement:"Announcement" };
         return map[kind] || "";
       }
       function buildAcct(prof, team){
