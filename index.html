@@ -2246,10 +2246,12 @@
           var mins = outMs ? Math.max(1, Math.round((outMs - inMs) / 60000)) : Math.max(0, Math.floor((nowMs - inMs) / 60000));
           attStateByPhone[p.phone] = { status: outMs ? "out" : "in", inTime:fmtTimeIST(a.check_in_at), outTime: a.check_out_at ? fmtTimeIST(a.check_out_at) : "", big:fmtHM(mins), outBig: outMs ? fmtHM(mins) : "0h 0m", mins:mins, dur: outMs ? fmtHM(mins) : fmtHM(mins) + " so far", inAt:inMs, outAt:outMs, attId:a.id, workDate:a.work_date };
         });
+        var leaveTodayIds = {};
+        leaveRows.forEach(function(lv){ if (lv.status === "approved" && lv.date_from <= today && lv.date_to >= today) leaveTodayIds[lv.user_id] = true; });
         rosterProfiles = allProfiles.filter(function(p){ return p.is_active; }).map(function(p){
           var st = attStateByPhone[p.phone];
           var color = p.role === "admin" ? "var(--ink)" : p.color;
-          return { id:p.id, name:p.name, phone:p.phone, teamKey: p.teamKey, groupKey: p.role === "admin" ? "admin" : p.teamKey, teamLabel: p.role === "admin" ? "Admin" : (p.teamName || ""), color:color, initials:initialsOf(p.name), status: st ? st.status : "none", inTime: st ? st.inTime : "", outTime: st ? st.outTime : "", dur: st ? st.dur : "", total: st && st.status === "out" ? st.outBig : "" };
+          return { id:p.id, name:p.name, phone:p.phone, teamKey: p.teamKey, groupKey: p.role === "admin" ? "admin" : p.teamKey, teamLabel: p.role === "admin" ? "Admin" : (p.teamName || ""), color:color, initials:initialsOf(p.name), status: st ? st.status : "none", onLeave: !!leaveTodayIds[p.id], inTime: st ? st.inTime : "", outTime: st ? st.outTime : "", dur: st ? st.dur : "", total: st && st.status === "out" ? st.outBig : "" };
         });
         leaveRequests = leaveRows.map(function(lv){
           var p = profilesById[lv.user_id] || null;
@@ -3903,7 +3905,7 @@
         A.onclick = function(){ navTo("attendance"); };
         var roster = scopedRoster();
         var arrived = roster.filter(function(r){ return r.status !== "none"; });
-        var waitingN = roster.length - arrived.length;
+        var waitingN = roster.filter(function(r){ return r.status === "none" && !r.onLeave; }).length;
         var stack = arrived.slice(0, 2).map(function(r){
           return '<div class="avatar" style="background:' + r.color + ';">' + r.initials + '</div>';
         }).join("");
@@ -3991,7 +3993,7 @@
         team4:{ label:"Team 4", color:"#1F6FEB" }
       };
       function teamMembers(key){
-        return allProfiles.filter(function(p){ return p.is_active && p.teamKey === key; })
+        return allProfiles.filter(function(p){ return p.is_active && (p.teamKey === key || (key === "art" && p.role === "admin" && !p.teamKey)); })
           .map(function(p){ return { id:p.id, name:p.name, phone:p.phone, initials:initialsOf(p.name), role:p.role, teamKey:key }; });
       }
       var currentTeam = "art", movedTeams = {};
@@ -4892,6 +4894,12 @@
         var head =
           '<span class="avatar md" style="background:' + r.color + ';">' + r.initials + '</span>' +
           '<span class="grow"><span class="row-title" style="display:block;">' + esc(r.name) + '</span>';
+        if (r.status === "none" && r.onLeave){
+          row.innerHTML = head +
+            '<span class="sub" style="display:block;">' + esc(r.teamLabel) + ' · Approved leave</span></span>' +
+            '<span class="chip solid-l">On leave</span>';
+          return row;
+        }
         if (r.status === "none"){
           row.innerHTML = head +
             '<span class="sub" style="display:block;">' + esc(r.teamLabel) + '</span></span>' +
@@ -4912,7 +4920,7 @@
       function renderTodayAttendance(){
         var roster = scopedRoster();
         var arrived = roster.filter(function(r){ return r.status !== "none"; });
-        var waiting = roster.filter(function(r){ return r.status === "none"; });
+        var waiting = roster.filter(function(r){ return r.status === "none" && !r.onLeave; });
         $("#taArrivedLabel").textContent = "Arrived (" + arrived.length + ")";
         $("#taWaitingLabel").textContent = "Yet to arrive (" + waiting.length + ")";
         var wrap = $("#taSections");
@@ -5070,7 +5078,7 @@
             } else {
               row.innerHTML = '<span class="grow"><span class="row-title" style="display:block;">' + esc(r.name) + '</span>' +
                 '<span class="sub" style="display:block;">' + esc(r.teamLabel) + ' · In ' + esc(r.inT) + '</span></span>' +
-                '<span class="chip danger">Check-out missing</span>' +
+                (r.workDate === todayIST() ? '<span class="chip success">In</span>' : '<span class="chip danger">Check-out missing</span>') +
                 (role === "admin" ? '<button class="fix-btn" data-fixatt="' + r.id + '">Fix</button>' : '');
             }
             card.appendChild(row);
@@ -5287,6 +5295,7 @@
         attHistRows.forEach(function(r){ if (r.userId === prof.id) byDate[r.workDate] = r; });
         for (var d = 1; d <= rt.d; d++){
           var ds = dstr(rt.y, rt.m, d);
+          if (ds < "2026-12-11") continue; /* app attendance starts 11 Dec 2026; earlier days are in the Sheet only */
           var row = byDate[ds];
           if (row){
             res.present.push(d);
@@ -5620,7 +5629,7 @@
           decided.forEach(function(r){
             var sub = r.status === "rejected" && r.rejectReason
               ? esc(r.type) + " · Rejected — " + esc(r.rejectReason)
-              : esc(r.type) + " · by " + esc(r.decidedBy || "—");
+              : esc(r.type) + (r.reason ? " · " + esc(r.reason) : "") + " · by " + esc(r.decidedBy || "—");
             var row = document.createElement("div");
             row.className = "list-row";
             row.style.cursor = "default";
