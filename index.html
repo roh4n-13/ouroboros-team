@@ -4050,7 +4050,7 @@
              only their own row. Everyone else's row stays plain. */
           var openable = role !== "member" || m.name === currentUser.name;
           var pres = attStateFor(m.phone);
-          var presTxt = pres.status === "none" ? "Not in yet" : pres.status === "out" ? "Left at " + (pres.outTime || "") : "In since " + pres.inTime;
+          var presTxt = pres.status === "none" ? ((rosterByName(m.name) && rosterByName(m.name).onLeave) ? "On leave" : "Not in yet") : pres.status === "out" ? "Left at " + (pres.outTime || "") : "In since " + pres.inTime;
           var row = document.createElement(openable ? "button" : "div");
           row.className = "member-row" + (openable ? " press" : "");
           if (openable){ row.style.textAlign = "left"; row.style.cursor = "pointer"; }
