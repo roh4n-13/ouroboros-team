@@ -816,7 +816,73 @@
           animation:fadeIn .18s ease !important;
         }
       }
-    </style>
+    
+      /* ===== v35 Deviba simple gallery view + admin polish ===== */
+      .adm-card{padding:1.125rem;}
+      .adm-title{font-size:.75rem;font-weight:700;letter-spacing:.14em;color:#B07D2B;}
+      .adm-label{display:block;margin-top:.9rem;margin-bottom:.35rem;font-size:.8125rem;font-weight:600;color:var(--sec);}
+      .adm-input{width:100%;padding:.7rem .8rem;border-radius:.75rem;border:1px solid var(--hair);background:transparent;color:inherit;font:inherit;min-height:3rem;}
+      .adm-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:.5rem;margin-top:.75rem;}
+      .adm-field span{display:block;font-size:.75rem;font-weight:600;color:var(--sec);margin-bottom:.35rem;}
+      .adm-actions{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.9rem;}
+      .adm-btn{width:auto;flex:1 1 42%;padding:.65rem 1rem;min-height:3rem;}
+      .adm-btn.wide{flex:1 1 100%;}
+      #devibaApp{position:fixed;inset:0;z-index:55;background:#F7F3EC;color:#23201B;overflow-y:auto;display:none;font-family:"Inter",-apple-system,sans-serif;}
+      #devibaApp.on{display:block;}
+      .dev-inner{max-width:27rem;margin:0 auto;padding:calc(1.4rem + env(safe-area-inset-top)) 1rem 7.5rem;}
+      .dev-hello{font-family:Georgia,"Times New Roman",serif;font-size:2.3rem;font-weight:500;letter-spacing:-.01em;}
+      .dev-sub{color:#7A7264;margin-top:.3rem;font-size:.95rem;}
+      .dev-grid{display:grid;gap:1rem;margin-top:1.2rem;}
+      .dev-card{background:#fff;border:1px solid #EDE4D3;border-radius:1.5rem;padding:1.25rem;box-shadow:0 .5rem 1.5rem rgba(80,60,20,.06);}
+      .dev-card.goldline{border-top:3px solid #C9A24B;}
+      .dev-title{font-size:.72rem;font-weight:700;letter-spacing:.16em;color:#B07D2B;margin-bottom:.9rem;}
+      .dev-person{display:flex;align-items:center;gap:1rem;padding:.6rem 0;}
+      .dev-person+.dev-person{border-top:1px solid #F1E9D8;}
+      .dev-avatar{width:4.5rem;height:4.5rem;border-radius:50%;background:#2B2620;color:#E8D9B8;display:flex;align-items:center;justify-content:center;font-family:Georgia,serif;font-size:1.7rem;position:relative;flex:none;border:2px solid #C9A24B;}
+      .dev-dot{position:absolute;right:.15rem;bottom:.15rem;width:1rem;height:1rem;border-radius:50%;background:#B9B0A0;border:2px solid #fff;}
+      .dev-dot.in{background:#2E9E63;}
+      .dev-name{font-size:1.25rem;font-weight:650;}
+      .dev-status{color:#7A7264;margin-top:.2rem;}
+      .dev-btn{width:100%;min-height:3.75rem;border-radius:1rem;background:#23201B;color:#fff;font-size:1.05rem;font-weight:650;display:flex;align-items:center;justify-content:center;gap:.5rem;margin-top:1rem;}
+      .dev-btn.bronze{background:#B07D2B;}
+      .dev-btn.light{background:#F3ECDD;color:#23201B;border:1px solid #E3D5B8;}
+      .dev-btn.danger{background:#fff;color:#B3340A;border:1px solid #EBC9BC;}
+      .dev-btn:active{transform:scale(.98);}
+      .dev-rowbtn{width:100%;min-height:3.75rem;display:flex;align-items:center;gap:.8rem;text-align:left;font-size:1.05rem;font-weight:600;padding:.4rem 0;}
+      .dev-rowbtn+.dev-rowbtn{border-top:1px solid #F1E9D8;}
+      .dev-rowbtn .grow{flex:1;}
+      .dev-rowbtn .hint{color:#7A7264;font-size:.85rem;font-weight:500;}
+      .dev-input{width:100%;padding:.9rem 1rem;border-radius:1rem;border:1px solid #E3D5B8;background:#FFFCF6;font:inherit;font-size:1.05rem;color:#23201B;}
+      textarea.dev-input{min-height:6rem;resize:vertical;}
+      .dev-chips{display:flex;flex-wrap:wrap;gap:.5rem;margin:.6rem 0;}
+      .dev-chip{min-height:3rem;padding:.6rem 1.1rem;border-radius:999px;border:1px solid #E3D5B8;background:#fff;font-weight:650;font-size:1rem;}
+      .dev-chip.sel{background:#23201B;color:#fff;border-color:#23201B;}
+      .dev-task{display:flex;gap:.9rem;align-items:flex-start;padding:.9rem 0;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;}
+      .dev-task+.dev-task{border-top:1px solid #F1E9D8;}
+      .dev-tick{width:2rem;height:2rem;border-radius:50%;border:2px solid #D8C9A8;flex:none;display:flex;align-items:center;justify-content:center;color:#fff;margin-top:.1rem;}
+      .dev-tick.done{background:#2E9E63;border-color:#2E9E63;animation:devPop .35s var(--spring);}
+      @keyframes devPop{0%{transform:scale(.6);}60%{transform:scale(1.15);}100%{transform:scale(1);}}
+      .dev-task-title{font-size:1.1rem;font-weight:650;line-height:1.35;}
+      .dev-task.done .dev-task-title{color:#8A8172;text-decoration:line-through;}
+      .dev-photo{width:5.25rem;height:5.25rem;object-fit:cover;border-radius:.9rem;flex:none;}
+      .dev-statuschip{display:inline-block;padding:.25rem .7rem;border-radius:999px;background:#F3ECDD;color:#7A5A16;font-size:.8rem;font-weight:700;margin-top:.35rem;}
+      .dev-statuschip.done{background:#E3F4EC;color:#0E6B4F;}
+      .dev-nav{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(.9rem + env(safe-area-inset-bottom));width:min(27rem,calc(100% - 2rem));background:rgba(255,255,255,.94);backdrop-filter:blur(14px);border:1px solid #EDE4D3;border-radius:1.6rem;display:flex;padding:.4rem;box-shadow:0 1rem 2.5rem rgba(80,60,20,.14);z-index:56;}
+      .dev-nav button{flex:1;min-height:3.5rem;border-radius:1.25rem;font-size:1rem;font-weight:650;color:#7A7264;}
+      .dev-nav button.on{background:#23201B;color:#fff;}
+      .dev-modal{position:fixed;inset:0;z-index:58;background:rgba(35,32,27,.45);display:none;align-items:center;justify-content:center;padding:1.25rem;}
+      .dev-modal.on{display:flex;}
+      .dev-modal-box{background:#fff;border-radius:1.5rem;padding:1.5rem;width:min(24rem,100%);}
+      .dev-msg{padding:.8rem 1rem;border-radius:1rem;background:#F7F3EC;margin-top:.6rem;line-height:1.45;}
+      .dev-msg.reply{background:#F3ECDD;margin-left:2rem;}
+      .dev-empty{color:#7A7264;line-height:1.5;}
+      @media (min-width:600px){
+        .dev-inner{max-width:58rem;}
+        .dev-grid{grid-template-columns:1fr 1fr;align-items:start;}
+        .dev-grid .dev-wide{grid-column:1/-1;}
+        .dev-nav{width:min(44rem,calc(100% - 3rem));gap:1.5rem;}
+      }
+</style>
   </head>
   <body class="dark">
     <div id="bootSplash" role="status" aria-label="Loading">
@@ -1139,36 +1205,42 @@
         </div>
 
         
-        <div class="card" style="margin-top:0.75rem; padding:1rem;">
-          <p style="font-weight:600;">Check-in reminder</p>
+        <div class="card adm-card" style="margin-top:0.75rem;">
+          <p class="adm-title">CHECK-IN REMINDER</p>
           <p class="sub" style="margin-top:0.25rem;">Optional. Set your shift time and we will remind you to check in. No reminder if you have already checked in or are on approved leave.</p>
           <div style="display:flex; gap:0.5rem; align-items:center; margin-top:0.75rem;">
-            <input type="time" id="ciReminderTime" style="flex:1; padding:0.6rem; border-radius:0.6rem; border:1px solid var(--line,#ddd); background:transparent; color:inherit;">
-            <button class="btn black" id="ciReminderSave" style="width:auto; padding:0.6rem 1rem;">Save</button>
-            <button class="btn grey" id="ciReminderOff" style="width:auto; padding:0.6rem 1rem;">Off</button>
+            <input type="time" id="ciReminderTime" class="adm-input" style="flex:1;" aria-label="Reminder time">
+            <button class="btn black adm-btn" id="ciReminderSave">Save</button>
+            <button class="btn grey adm-btn" id="ciReminderOff">Off</button>
           </div>
           <p class="sub" id="ciReminderState" style="margin-top:0.5rem;"></p>
         </div>
 
-        <div class="card" id="adminToolsCard" style="margin-top:0.75rem; padding:1rem; display:none;">
-          <p style="font-weight:600;">Admin tools</p>
+        <div class="card adm-card" id="adminToolsCard" style="margin-top:0.75rem; display:none;">
+          <p class="adm-title">ADMIN TOOLS</p>
           <p class="sub" style="margin-top:0.25rem;">Attendance correction, member on/off, report, backup and activity.</p>
-          <label class="sub" style="display:block; margin-top:0.75rem;">Member</label>
-          <select id="admMember" style="width:100%; padding:0.6rem; border-radius:0.6rem; border:1px solid var(--line,#ddd); background:transparent; color:inherit;"></select>
-          <div style="display:flex; gap:0.5rem; margin-top:0.5rem;">
-            <input type="date" id="admDate" style="flex:1; padding:0.6rem; border-radius:0.6rem; border:1px solid var(--line,#ddd); background:transparent; color:inherit;">
-            <input type="time" id="admIn" style="flex:1; padding:0.6rem; border-radius:0.6rem; border:1px solid var(--line,#ddd); background:transparent; color:inherit;">
-            <input type="time" id="admOut" style="flex:1; padding:0.6rem; border-radius:0.6rem; border:1px solid var(--line,#ddd); background:transparent; color:inherit;">
+          <label class="adm-label" for="admMember">Member</label>
+          <select id="admMember" class="adm-input"></select>
+          <div class="adm-grid">
+            <label class="adm-field"><span>Date</span><input type="date" id="admDate" class="adm-input"></label>
+            <label class="adm-field"><span>Check-in time</span><input type="time" id="admIn" class="adm-input" placeholder="10:00"></label>
+            <label class="adm-field"><span>Check-out time</span><input type="time" id="admOut" class="adm-input" placeholder="19:00"></label>
           </div>
-          <p class="sub" style="margin-top:0.35rem;">Date, check-in time, check-out time. Leave check-out empty if not out yet.</p>
-          <div style="display:flex; flex-wrap:wrap; gap:0.5rem; margin-top:0.75rem;">
-            <button class="btn black" id="admFixAtt" style="width:auto; padding:0.6rem 1rem;">Fix attendance</button>
-            <button class="btn grey" id="admToggleMember" style="width:auto; padding:0.6rem 1rem;">Deactivate member</button>
-            <button class="btn grey" id="admReport" style="width:auto; padding:0.6rem 1rem;">Download report</button>
-            <button class="btn grey" id="admBackup" style="width:auto; padding:0.6rem 1rem;">Download backup</button>
-            <button class="btn grey" id="admActivity" style="width:auto; padding:0.6rem 1rem;">Activity history</button>
+          <p class="sub" style="margin-top:0.35rem;">Set the exact times. Leave check-out empty if not out yet.</p>
+          <div class="adm-actions">
+            <button class="btn black adm-btn wide" id="admFixAtt">Fix attendance</button>
+            <button class="btn grey adm-btn" id="admToggleMember">Deactivate member</button>
+            <button class="btn grey adm-btn" id="admReport">Download report</button>
+            <button class="btn grey adm-btn" id="admBackup">Download backup</button>
+            <button class="btn grey adm-btn" id="admActivity">Activity history</button>
           </div>
           <div id="admActivityList" style="margin-top:0.75rem;"></div>
+        </div>
+
+        <div class="card adm-card" id="helpAdminCard" style="margin-top:0.75rem; display:none;">
+          <p class="adm-title">HELP MESSAGES</p>
+          <p class="sub" style="margin-top:0.25rem;">Messages from Deviba. Your reply shows in her Help screen.</p>
+          <div id="helpAdminList" style="margin-top:0.5rem;"></div>
         </div>
 
         <button class="logout-btn" id="logoutBtn" style="margin-top:1.375rem;">Log out</button>
@@ -1505,6 +1577,26 @@
       </section>
 
       <!-- ================= DOCK ================= -->
+      
+      <!-- ===== v35 Deviba simple view (only her account) ===== -->
+      <div id="devibaApp" aria-label="Deviba app">
+        <div class="dev-inner" id="devInner"></div>
+        <nav class="dev-nav" id="devNav" aria-label="Main">
+          <button data-devtab="home" class="on">Home</button>
+          <button data-devtab="tasks">Tasks</button>
+          <button data-devtab="you">You</button>
+        </nav>
+        <div class="dev-modal" id="devModal">
+          <div class="dev-modal-box">
+            <p style="font-family:Georgia,serif;font-size:1.5rem;" id="devModalTitle">Delete this task?</p>
+            <p class="dev-status" id="devModalBody" style="margin-top:.5rem;"></p>
+            <button class="dev-btn danger" id="devModalYes">Delete</button>
+            <button class="dev-btn light" id="devModalNo">Cancel</button>
+          </div>
+        </div>
+        <input type="file" id="devPhotoInput" accept="image/*" style="display:none;" />
+      </div>
+
       <nav class="dock" id="dock" aria-label="Main" style="display:none;">
         <div class="dock-pill" id="dockPill"></div>
         <button class="dock-item on" data-dock="today">
@@ -2185,7 +2277,7 @@
         var t = {
           id: row.id, title: row.title, desc: row.description || "",
           team: teamName, teamKey: teamKey, teamId: row.team_id,
-          assignee: assignee ? assignee.name : "", assigneeId: row.assignee_id,
+          assignee: assignee ? assignee.name : "", assigneeId: row.assignee_id, assignedById: row.assigned_by_id,
           first: assignee ? assignee.name.split(" ")[0] : "",
           deadline: row.deadline || null, due_time: row.due_time || null,
           priority: row.priority, chip: row.priority,
@@ -4547,7 +4639,7 @@
         try{
           var ins = await sb.from("attendance_fix_requests").insert({ attendance_id:row.id, requested_by:currentUser.id }).select("id").single();
           if (ins.error) throw ins.error;
-          await notifyUsers(approverIdsForTeam(currentUser.teamId), "fix_requested", currentUser.name + " asked for a check-out fix (" + dateLabel(row.workDate) + ")", { fix_request_id:ins.data.id });
+          await notifyUsers(adminIds(), "fix_requested", currentUser.name + " asked for a check-out fix (" + dateLabel(row.workDate) + ")", { fix_request_id:ins.data.id });
           await loadAll();
           toast("Fix requested — your Admin will set the check-out time");
         }catch(e){
@@ -4688,7 +4780,7 @@
           var ctx = checkoutReqCtx || {};
           var ins = await sb.from("checkout_requests").insert({ user_id:currentUser.id, team_id:currentUser.teamId || null, work_date:todayIST(), status:"pending", note:note, latitude:ctx.lat || null, longitude:ctx.lng || null, distance_m:ctx.distanceM || null, accuracy_m:ctx.accuracyM || null }).select("id").single();
           if (ins.error) throw ins.error;
-          await notifyUsers(approverIdsForTeam(currentUser.teamId), "checkout_requested", currentUser.name + " asked for a check-out (outside the centre area)", { checkout_request_id:ins.data.id });
+          await notifyUsers(adminIds(), "checkout_requested", currentUser.name + " asked for a check-out (outside the centre area)", { checkout_request_id:ins.data.id });
           requestCloseSheet("checkoutreq", closeCheckoutReq);
           await loadAll();
           toast("Request sent — your Manager will approve the check-out");
@@ -4703,6 +4795,44 @@
          today's decided requests. Member: their own requests and
          outcomes. Managers do not decide these — they go to the
          Admins only. */
+
+      /* v35: Admin exact-time approval. Tries new RPC with p_at;
+         before migration, falls back to old RPC then sets the exact
+         attendance time directly (Admin attendance update). */
+      function reqTimeValue(card, r){
+        var inp = card ? card.querySelector("[data-req-time]") : null;
+        var v = inp ? inp.value : "";
+        if (v) return r.workDate + "T" + v + ":00+05:30";
+        return null;
+      }
+      function reqTimeDefault(r){
+        try{
+          var parts = new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Kolkata",hour:"2-digit",minute:"2-digit",hour12:false}).formatToParts(new Date(r.requestedAt||Date.now()));
+          var h="00",m="00"; parts.forEach(function(x){ if(x.type==="hour")h=x.value; if(x.type==="minute")m=x.value; });
+          return (h==="24"?"00":h)+":"+m;
+        }catch(e){ return ""; }
+      }
+      function reqTimeRow(r,label){
+        return '<label style="display:block;margin-top:0.75rem;"><span class="sub" style="display:block;margin-bottom:0.35rem;">'+label+' (change if needed)</span>'+
+          '<input type="time" data-req-time value="'+reqTimeDefault(r)+'" style="width:100%;padding:0.7rem;border-radius:0.75rem;border:1px solid var(--hair);background:transparent;color:inherit;font:inherit;"></label>';
+      }
+      async function approveReqExact(kind, r, card){
+        var at = reqTimeValue(card, r);
+        var fn = kind === "checkin" ? "approve_checkin_request" : "approve_checkout_request";
+        if (at){
+          var res = await sb.rpc(fn, { p_request_id:r.id, p_at:at });
+          if (!res.error) return;
+          /* old RPC signature (migration pending): approve, then set exact time */
+          var res2 = await sb.rpc(fn, { p_request_id:r.id });
+          if (res2.error) throw res2.error;
+          var patch = kind === "checkin" ? { check_in_at:at } : { check_out_at:at };
+          var upd = await sb.from("attendance").update(patch).eq("user_id", r.userId).eq("work_date", r.workDate);
+          if (upd.error) throw upd.error;
+          return;
+        }
+        var res3 = await sb.rpc(fn, { p_request_id:r.id });
+        if (res3.error) throw res3.error;
+      }
       function renderCheckinRequests(){
         var wrap = $("#checkinReqWrap");
         var list = $("#checkinReqList");
@@ -4730,6 +4860,7 @@
                   '<p class="sub">' + esc(r.note) + '</p>' +
                 '</div>' +
               '</div>' +
+              reqTimeRow(r, "Check-in time") +
               '<div class="btn-row">' +
                 '<button class="btn accent" data-cr="approve">Approve — check in</button>' +
                 '<button class="btn grey" data-cr="reject" style="color:var(--danger-ink);">Reject</button>' +
@@ -4737,8 +4868,7 @@
             card.querySelector('[data-cr="approve"]').addEventListener("click", async function(){
               if (guardTap(this)) return;
               try{
-                var res = await sb.rpc("approve_checkin_request", { p_request_id:r.id });
-                if (res.error) throw res.error;
+                await approveReqExact("checkin", r, card);
                 await notifyUsers([r.userId], "checkin_approved", "Your check-in request was approved — you're checked in", { checkin_request_id:r.id });
                 await loadAll();
                 toast("Checked in — " + r.name);
@@ -4796,17 +4926,9 @@
         var list = $("#checkoutReqList");
         if (!wrap || !list) return;
         var today = todayIST();
-        if (role === "admin" || role === "manager"){
-          var queue = checkoutRequests.filter(function(r){
-            if (r.status !== "pending" || r.userId === currentUser.id) return false;
-            if (role === "admin") return true;
-            return r.teamKey === currentUser.teamKey;
-          });
-          var decidedToday = checkoutRequests.filter(function(r){
-            if (r.status === "pending" || r.workDate !== today) return false;
-            if (role === "admin") return true;
-            return r.teamKey === currentUser.teamKey;
-          });
+        if (role === "admin"){ /* v35: check-out approval is Admin only */
+          var queue = checkoutRequests.filter(function(r){ return r.status === "pending"; });
+          var decidedToday = checkoutRequests.filter(function(r){ return r.status !== "pending" && r.workDate === today; });
           if (!queue.length && !decidedToday.length){ wrap.style.display = "none"; return; }
           wrap.style.display = "";
           list.innerHTML = "";
@@ -4826,6 +4948,7 @@
                   '<p class="sub">' + esc(r.note) + '</p>' +
                 '</div>' +
               '</div>' +
+              reqTimeRow(r, "Check-out time") +
               '<div class="btn-row">' +
                 '<button class="btn accent" data-co="approve">Approve — check out</button>' +
                 '<button class="btn grey" data-co="reject" style="color:var(--danger-ink);">Reject</button>' +
@@ -4833,8 +4956,7 @@
             card.querySelector('[data-co="approve"]').addEventListener("click", async function(){
               if (guardTap(this)) return;
               try{
-                var res = await sb.rpc("approve_checkout_request", { p_request_id:r.id });
-                if (res.error) throw res.error;
+                await approveReqExact("checkout", r, card);
                 await notifyUsers([r.userId], "checkout_approved", "Your check-out request was approved — you're checked out", { checkout_request_id:r.id });
                 await loadAll();
                 toast("Checked out — " + r.name);
@@ -4862,7 +4984,7 @@
           });
           return;
         }
-        if (role === "member"){
+        if (role !== "admin"){
           var mine = checkoutRequests.filter(function(r){ return r.userId === currentUser.id; });
           if (!mine.length){ wrap.style.display = "none"; return; }
           wrap.style.display = "";
@@ -6178,15 +6300,11 @@
       function pendingCheckinApprovals(){
         /* check-in requests are Admin-only decisions */
         if (role !== "admin") return [];
-        return checkinRequests.filter(function(r){ return r.status === "pending" && r.userId !== currentUser.id; });
+        return checkinRequests.filter(function(r){ return r.status === "pending"; }); /* admin may decide own (Rahul Sir) */
       }
       function pendingCheckoutApprovals(){
-        return checkoutRequests.filter(function(r){
-          if (r.status !== "pending" || r.userId === currentUser.id) return false;
-          if (role === "admin") return true;
-          if (role === "manager") return r.teamKey === currentUser.teamKey;
-          return false;
-        });
+        if (role !== "admin") return []; /* v35 Admin only */
+        return checkoutRequests.filter(function(r){ return r.status === "pending"; });
       }
       function leaveApprovalCard(r, idx){
         var card = document.createElement("div");
@@ -6237,6 +6355,7 @@
               '<p class="sub">' + esc(r.note) + '</p>' +
             '</div>' +
           '</div>' +
+          reqTimeRow(r, "Check-in time") +
           '<div class="btn-row">' +
             '<button class="btn accent" data-cr="approve">Approve — check in</button>' +
             '<button class="btn grey" data-cr="reject" style="color:var(--danger-ink);">Reject</button>' +
@@ -6244,8 +6363,7 @@
         card.querySelector('[data-cr="approve"]').addEventListener("click", async function(){
           if (guardTap(this)) return;
           try{
-            var res = await sb.rpc("approve_checkin_request", { p_request_id:r.id });
-            if (res.error) throw res.error;
+            await approveReqExact("checkin", r, card);
             await notifyUsers([r.userId], "checkin_approved", "Your check-in request was approved — you're checked in", { checkin_request_id:r.id });
             await markRelatedNotifsRead("checkin_request_id", r.id);
             await loadAll();
@@ -6280,6 +6398,7 @@
               '<p class="sub">' + esc(r.note) + '</p>' +
             '</div>' +
           '</div>' +
+          reqTimeRow(r, "Check-out time") +
           '<div class="btn-row">' +
             '<button class="btn accent" data-co="approve">Approve — check out</button>' +
             '<button class="btn grey" data-co="reject" style="color:var(--danger-ink);">Reject</button>' +
@@ -6287,8 +6406,7 @@
         card.querySelector('[data-co="approve"]').addEventListener("click", async function(){
           if (guardTap(this)) return;
           try{
-            var res = await sb.rpc("approve_checkout_request", { p_request_id:r.id });
-            if (res.error) throw res.error;
+            await approveReqExact("checkout", r, card);
             await notifyUsers([r.userId], "checkout_approved", "Your check-out request was approved — you're checked out", { checkout_request_id:r.id });
             await markRelatedNotifsRead("checkout_request_id", r.id);
             await loadAll();
@@ -7891,7 +8009,7 @@
       function renderAnnouncements(){
         var wrap = $("#annWrap");
         if (!wrap) return;
-        var canPost = role === "admin" || role === "manager";
+        var canPost = role === "admin"; /* v35: announcement posting is Admin only */
         $("#annPostBtn").style.display = canPost ? "" : "none";
         var rows = announcementsVisible();
         markAnnouncementsSeen(rows);
@@ -7904,7 +8022,7 @@
           card.style.marginTop = "0.75rem";
           var scope = a.teamId ? esc(a.team || "") : "Everyone";
           var img = a.imagePath ? annPhotoUrlFor(a.imagePath) : null;
-          var canManage = role === "admin" || a.authorId === currentUser.id;
+          var canManage = role === "admin"; /* v35 */
           var html = "";
           if (a.pinned) html += '<p style="margin-bottom:0.375rem;"><span class="chip accent">Pinned</span></p>';
           html += '<p style="font-size:1rem; font-weight:600; line-height:1.35;">' + esc(a.title) + '</p>';
@@ -7913,7 +8031,7 @@
           html += '<p class="sub" style="margin-top:0.375rem;">' + esc(a.name) + ' · ' + scope + ' · ' + esc(relTime(a.createdAt)) + '</p>';
           if (a.expiresAt && canManage) html += '<p class="sub" style="margin-top:0.25rem;">Removes ' + esc(fmtWorkTime(a.expiresAt)) + '</p>';
           card.innerHTML = html;
-          if (role === "admin" || role === "manager"){
+          if (role === "admin"){
             var audience = annAudience(a);
             var seenMap = annViews[a.id] || {};
             var seenPeople = audience.filter(function(p){ return seenMap[p.id]; });
@@ -8063,7 +8181,7 @@
           resetBackdrop(annWrapEl);
         }, motionFx() ? 300 : 40);
       }
-      $("#annPostBtn").addEventListener("click", function(){ openAnnSheet(); });
+      $("#annPostBtn").addEventListener("click", function(){ if (role !== "admin"){ toast("Only an Admin can post an announcement"); return; } openAnnSheet(); });
       $("#annSheetCancel").addEventListener("click", function(){ requestCloseSheet("announce", closeAnnSheet); });
       $("#sheetAnnBackdrop").addEventListener("click", function(){ requestCloseSheet("announce", closeAnnSheet); });
       attachSheetDrag(annWrapEl, function(){ requestCloseSheet("announce", closeAnnSheet); });
@@ -8269,6 +8387,7 @@
       if (admFix) admFix.addEventListener("click", async function(){
         var uid = $("#admMember").value, date = $("#admDate").value, tin = $("#admIn").value, tout = $("#admOut").value;
         if (!uid || !date || !tin){ toast("Pick member, date and check-in time"); return; }
+        if (tout && tout <= tin){ toast("Check-out time must be after check-in time"); return; }
         var prof = profilesById[uid];
         var payload = { check_in_at: date + "T" + tin + ":00+05:30", check_out_at: tout ? date + "T" + tout + ":00+05:30" : null };
         try {
@@ -8319,6 +8438,449 @@
       /* refresh these cards whenever data reloads */
       var __origLoadAll = loadAll;
       loadAll = async function(){ await __origLoadAll(); try { renderCiReminder(); renderAdminTools(); } catch(e){} };
+
+
+      /* ================= v35 Deviba simple view =================
+         Only Deviba's account (phone match, or name+manager).
+         Reuses live data + existing actions; regular app untouched
+         for everyone else. List/Help use new tables when the
+         migration is applied, with safe fallbacks before that. */
+      var devTab = "home", devPeopleIds = null, devPeopleServer = false;
+      var devHelpRows = [], devHelpLoaded = false;
+      var devForm = { title:"", desc:"", assigneeId:null, photoBlob:null, photoUrl:null, open:false };
+      var devHelpText = "", devPanel = "";
+      var devLeaveReason = {}; var devLastHtml = "";
+      function isDeviba(){
+        if (!currentUser || !currentUser.id) return false;
+        if (String(currentUser.phone||"").replace(/\D/g,"").slice(-10) === "9898164336") return true;
+        return currentUser.name === "Deviba" && currentUser.role === "manager";
+      }
+      function devDefaultPeople(){
+        var k = profilesByName["Khushboo"];
+        return k ? [k.id] : [];
+      }
+      function devPeople(){
+        if (!devPeopleIds) devPeopleIds = devDefaultPeople();
+        return devPeopleIds.map(function(id){ return profilesById[id]; }).filter(Boolean);
+      }
+      async function devLoadPeople(){
+        if (!isDeviba()) return;
+        var local = null;
+        try{ local = JSON.parse(localStorage.getItem("devibaPeople:"+currentUser.id)||"null"); }catch(e){}
+        if (Array.isArray(local) && local.length) devPeopleIds = local;
+        try{
+          var res = await sb.from("deviba_people").select("member_id").eq("owner_id", currentUser.id);
+          if (!res.error && res.data && res.data.length){
+            devPeopleIds = res.data.map(function(r){ return r.member_id; });
+            devPeopleServer = true;
+          } else if (!res.error){
+            devPeopleServer = true;
+            if (!devPeopleIds) devPeopleIds = devDefaultPeople();
+            devSavePeople(true);
+          }
+        }catch(e){}
+        if (!devPeopleIds || !devPeopleIds.length) devPeopleIds = devDefaultPeople();
+      }
+      async function devSavePeople(silent){
+        try{ localStorage.setItem("devibaPeople:"+currentUser.id, JSON.stringify(devPeopleIds||[])); }catch(e){}
+        try{
+          var del = await sb.from("deviba_people").delete().eq("owner_id", currentUser.id);
+          if (del.error) throw del.error;
+          var rows = (devPeopleIds||[]).map(function(id){ return { owner_id:currentUser.id, member_id:id }; });
+          if (rows.length){
+            var ins = await sb.from("deviba_people").insert(rows);
+            if (ins.error) throw ins.error;
+          }
+          devPeopleServer = true;
+        }catch(e){ devPeopleServer = false; if (!silent) toast("Saved on this phone"); }
+      }
+      function rohanProfile(){
+        var r = profilesByName["Rohan"];
+        if (r) return r;
+        var admins = adminProfiles();
+        return admins.length ? admins[0] : null;
+      }
+      async function devLoadHelp(){
+        if (!isDeviba()) return;
+        try{
+          var res = await sb.from("help_messages").select("id,sender_id,recipient_id,body,reply_body,seen_at,replied_at,created_at").eq("sender_id", currentUser.id).order("created_at",{ascending:false}).limit(30);
+          if (!res.error){ devHelpRows = res.data||[]; devHelpLoaded = true; return; }
+        }catch(e){}
+        try{ devHelpRows = JSON.parse(localStorage.getItem("devibaHelp:"+currentUser.id)||"[]"); }catch(e){ devHelpRows = []; }
+        devHelpLoaded = true;
+      }
+      function devStatusFor(p){
+        var r = null;
+        rosterProfiles.forEach(function(x){ if (x.id===p.id) r=x; });
+        if (r && r.onLeave) return { txt:"On leave today", inn:false };
+        if (r && r.status==="in") return { txt:"Checked in at "+r.inTime, inn:true };
+        if (r && r.status==="out") return { txt:"Checked out at "+r.outTime+" · "+r.total, inn:false };
+        return { txt:"Not checked in yet", inn:false };
+      }
+      function devTaskStatus(t){
+        if (t.done) return { txt:"Done", done:true };
+        if (t.submission && t.submission.status==="waiting") return { txt:"Waiting for your approval", done:false };
+        if (t.status==="rejected") return { txt:"Sent back", done:false };
+        return { txt:"Pending", done:false };
+      }
+      function devRender(){
+        var app = $("#devibaApp"); if (!app) return;
+        if (!isDeviba()){ app.classList.remove("on"); return; }
+        app.classList.add("on");
+        var ae = document.activeElement;
+        if (ae && app.contains(ae) && /INPUT|TEXTAREA/.test(ae.tagName) && ae.type!=="file") return;
+        $$("#devNav button").forEach(function(b){ b.classList.toggle("on", b.getAttribute("data-devtab")===devTab); });
+        var people = devPeople();
+        var peopleIds = people.map(function(p){ return p.id; });
+        var html = "";
+        if (devTab==="home"){
+          html += '<p class="dev-hello">Hello Deviba</p><p class="dev-sub">Your people and today, simply.</p>';
+          html += '<div class="dev-grid">';
+          html += '<div class="dev-card"><p class="dev-title">YOUR PEOPLE</p>';
+          if (!people.length) html += '<p class="dev-empty">No one in your list yet. Add someone from the You tab.</p>';
+          people.forEach(function(p){
+            var st = devStatusFor(p);
+            html += '<div class="dev-person"><div class="dev-avatar">'+esc(p.name.charAt(0))+'<span class="dev-dot'+(st.inn?" in":"")+'"></span></div>'+
+              '<div><p class="dev-name">'+esc(p.name)+'</p><p class="dev-status">'+esc(st.txt)+'</p></div></div>';
+          });
+          html += '<button class="dev-btn bronze" id="devGiveTask">Give task'+(people.length===1?" to "+esc(people[0].name):"")+'</button></div>';
+          var anns = announcementsVisible();
+          if (anns.length){
+            var a = anns[0];
+            html += '<div class="dev-card goldline"><p class="dev-title">ANNOUNCEMENT</p>'+
+              '<p style="font-family:Georgia,serif;font-size:1.35rem;line-height:1.3;">'+esc(a.title)+'</p>'+
+              (a.body?'<p class="dev-status" style="margin-top:.5rem;line-height:1.5;">'+esc(a.body)+'</p>':"")+
+              '<p class="dev-status" style="margin-top:.6rem;">'+esc(a.name)+' · '+esc(relTime(a.createdAt))+'</p></div>';
+          }
+          html += devTaskFormHtml(people);
+          html += '</div>';
+        } else if (devTab==="tasks"){
+          html += '<p class="dev-hello">Tasks</p><p class="dev-sub">Press and hold a task to delete it.</p>';
+          html += '<div class="dev-grid">';
+          html += '<div class="dev-card dev-wide"><p class="dev-title">YOUR TASKS</p>';
+          var myTasks = tasks.filter(function(t){ return peopleIds.indexOf(t.assigneeId)!==-1; });
+          if (!myTasks.length) html += '<p class="dev-empty">No tasks yet. Give the first task below.</p>';
+          myTasks.forEach(function(t){
+            var st = devTaskStatus(t);
+            html += '<div class="dev-task'+(st.done?" done":"")+'" data-devtask="'+t.id+'">'+
+              '<span class="dev-tick'+(st.done?" done":"")+'">'+(st.done?'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12.5l5 5 10-11"/></svg>':"")+'</span>'+
+              '<div style="flex:1;min-width:0;"><p class="dev-task-title">'+esc(t.title)+'</p>'+
+              (t.desc?'<p class="dev-status">'+esc(t.desc)+'</p>':"")+
+              '<p class="dev-status">'+esc(t.assignee)+'</p>'+
+              '<span class="dev-statuschip'+(st.done?" done":"")+'">'+esc(st.txt)+'</span>'+
+              (t.submission&&t.submission.status==="waiting"?'<button class="dev-btn bronze" data-devapprove="'+t.id+'">Approve — Done</button>':"")+
+              '</div>'+(t.beforePhoto?'<img class="dev-photo" src="'+esc(t.beforePhoto)+'" alt="Task photo" />':"")+'</div>';
+          });
+          html += '</div>';
+          html += devTaskFormHtml(people);
+          html += '</div>';
+        } else {
+          var st2 = attState();
+          html += '<p class="dev-hello">You</p><p class="dev-sub">Deviba · Owner</p>';
+          html += '<div class="dev-grid">';
+          html += '<div class="dev-card"><p class="dev-title">YOUR PROFILE</p><div class="dev-person"><div class="dev-avatar">D</div><div><p class="dev-name">Deviba</p><p class="dev-status">Owner · Ouroboros Art Hub</p></div></div></div>';
+          html += '<div class="dev-card"><p class="dev-title">YOUR ATTENDANCE</p>'+
+            '<p style="font-family:Georgia,serif;font-size:1.6rem;">'+(st2.status==="none"?"Not checked in":st2.status==="out"?"Day complete":"Checked in")+'</p>'+
+            '<p class="dev-status" style="margin-top:.4rem;">'+(st2.status==="none"?"Tap below when you arrive.":st2.status==="out"?"In "+esc(st2.inTime)+" · Out "+esc(st2.outTime)+" · "+esc(st2.outBig):"In since "+esc(st2.inTime)+" · "+esc(st2.big)+" so far")+'</p>'+
+            (st2.status!=="out"?'<button class="dev-btn" id="devAttBtn">'+(st2.status==="none"?"Check in":"Check out")+'</button>':"")+'</div>';
+          var pendLeave = leaveRequests.filter(function(r){ return r.status==="pending" && peopleIds.indexOf(r.userId)!==-1; });
+          if (pendLeave.length){
+            html += '<div class="dev-card dev-wide"><p class="dev-title">LEAVE REQUESTS</p>';
+            pendLeave.forEach(function(r){
+              html += '<div style="padding:.6rem 0;border-top:1px solid #F1E9D8;"><p class="dev-name" style="font-size:1.1rem;">'+esc(r.name)+'</p>'+
+                '<p class="dev-status">'+esc(leaveTitle(r))+' · '+esc(r.type)+'</p><p class="dev-status">'+esc(r.reason)+'</p>'+
+                '<input class="dev-input" style="margin-top:.7rem;" placeholder="Reason if rejecting (optional)" data-devleavereason="'+r.id+'" value="'+esc(devLeaveReason[r.id]||"")+'" />'+
+                '<div style="display:flex;gap:.6rem;"><button class="dev-btn bronze" style="flex:1;" data-devleaveapprove="'+r.id+'">Approve</button>'+
+                '<button class="dev-btn danger" style="flex:1;" data-devleavereject="'+r.id+'">Reject</button></div></div>';
+            });
+            html += '</div>';
+          }
+          html += '<div class="dev-card dev-wide"><p class="dev-title">SETTINGS</p>'+
+            '<button class="dev-rowbtn" id="devNotifBtn"><span class="grow">Notifications</span><span class="hint" id="devNotifState">'+esc(($("#notifState")||{}).textContent||"")+'</span><span>›</span></button>'+
+            '<button class="dev-rowbtn" id="devMembersBtn"><span class="grow">Add members</span><span class="hint">'+people.length+' in your list</span><span>›</span></button>'+
+            '<button class="dev-rowbtn" id="devHelpBtn"><span class="grow">Help</span><span class="hint">Message Rohan</span><span>›</span></button>'+
+            '<button class="dev-rowbtn" id="devPwBtn"><span class="grow">Change password</span><span>›</span></button>'+
+            '<button class="dev-rowbtn" id="devLogoutBtn"><span class="grow" style="color:#B3340A;">Log out</span></button></div>';
+          if (devPanel==="members"){
+            html += '<div class="dev-card dev-wide"><p class="dev-title">IN YOUR LIST</p>';
+            people.forEach(function(p){
+              html += '<div class="dev-person"><div class="dev-avatar" style="width:3.2rem;height:3.2rem;font-size:1.2rem;">'+esc(p.name.charAt(0))+'</div><div style="flex:1;"><p class="dev-name" style="font-size:1.05rem;">'+esc(p.name)+'</p></div><button class="dev-chip" data-devremove="'+p.id+'">Remove</button></div>';
+            });
+            html += '<p class="dev-title" style="margin-top:1.2rem;">ADD TO YOUR LIST</p>';
+            var cands = allProfiles.filter(function(p){ return p.is_active && p.id!==currentUser.id && p.role!=="admin" && peopleIds.indexOf(p.id)===-1; });
+            if (!cands.length) html += '<p class="dev-empty">Everyone is already in your list.</p>';
+            cands.forEach(function(p){
+              html += '<div class="dev-person"><div class="dev-avatar" style="width:3.2rem;height:3.2rem;font-size:1.2rem;">'+esc(p.name.charAt(0))+'</div><div style="flex:1;"><p class="dev-name" style="font-size:1.05rem;">'+esc(p.name)+'</p><p class="dev-status">'+esc(p.teamName||p.roleLabel)+'</p></div><button class="dev-chip sel" data-devadd="'+p.id+'">Add</button></div>';
+            });
+            html += '</div>';
+          }
+          if (devPanel==="help"){
+            html += '<div class="dev-card dev-wide"><p class="dev-title">MESSAGE TO ROHAN</p>'+
+              '<textarea class="dev-input" id="devHelpText" placeholder="Write your message for Rohan">'+esc(devHelpText)+'</textarea>'+
+              '<button class="dev-btn bronze" id="devHelpSend">Send to Rohan</button>';
+            if (devHelpRows.length){
+              html += '<p class="dev-title" style="margin-top:1.4rem;">YOUR PREVIOUS MESSAGES</p>';
+              devHelpRows.forEach(function(m){
+                html += '<div class="dev-msg">'+esc(m.body)+'<p class="dev-status" style="margin-top:.35rem;">'+esc(relTime(m.created_at))+(m.seen_at?" · Seen by Rohan":"")+'</p></div>';
+                if (m.reply_body) html += '<div class="dev-msg reply"><strong>Rohan:</strong> '+esc(m.reply_body)+'</div>';
+              });
+            }
+            html += '</div>';
+          }
+          html += '</div>';
+        }
+        if (html === devLastHtml) return;
+        devLastHtml = html;
+        $("#devInner").innerHTML = html;
+        devBind(people);
+      }
+      function devTaskFormHtml(people){
+        if (!devForm.open) return '<div class="dev-card"><p class="dev-title">NEW TASK</p><button class="dev-btn" id="devOpenForm" style="margin-top:0;">Give new task</button></div>';
+        if (!devForm.assigneeId && people.length) devForm.assigneeId = people[0].id;
+        var h = '<div class="dev-card"><p class="dev-title">NEW TASK</p>';
+        if (people.length>1){
+          h += '<p class="dev-status">Give to</p><div class="dev-chips">';
+          people.forEach(function(p){ h += '<button class="dev-chip'+(devForm.assigneeId===p.id?" sel":"")+'" data-devassignee="'+p.id+'">'+esc(p.name)+'</button>'; });
+          h += '</div>';
+        } else if (people.length===1){
+          h += '<p class="dev-status" style="margin-bottom:.7rem;">For '+esc(people[0].name)+'</p>';
+        }
+        h += '<input class="dev-input" id="devTaskTitle" placeholder="What needs doing?" value="'+esc(devForm.title)+'" />'+
+          '<input class="dev-input" id="devTaskDesc" placeholder="Details (optional)" style="margin-top:.6rem;" value="'+esc(devForm.desc)+'" />'+
+          (devForm.photoUrl?'<img src="'+esc(devForm.photoUrl)+'" alt="Task photo" style="width:100%;border-radius:1rem;margin-top:.8rem;display:block;" /><button class="dev-btn light" id="devPhotoRemove">Remove photo</button>'
+            :'<button class="dev-btn light" id="devPhotoAdd">Add a photo</button>')+
+          '<button class="dev-btn bronze" id="devTaskSend">Give task</button>'+
+          '<button class="dev-btn light" id="devFormCancel">Cancel</button></div>';
+        return h;
+      }
+      function devBind(people){
+        var give = $("#devGiveTask");
+        if (give) give.addEventListener("click", function(){ devForm.open=true; devTab="tasks"; devRender(); var i=$("#devTaskTitle"); if(i)i.focus(); });
+        var open = $("#devOpenForm");
+        if (open) open.addEventListener("click", function(){ devForm.open=true; devRender(); var i=$("#devTaskTitle"); if(i)i.focus(); });
+        var cancel = $("#devFormCancel");
+        if (cancel) cancel.addEventListener("click", function(){ devForm={title:"",desc:"",assigneeId:null,photoBlob:null,photoUrl:null,open:false}; devRender(); });
+        $$("[data-devassignee]").forEach(function(b){ b.addEventListener("click", function(){ devForm.assigneeId=b.getAttribute("data-devassignee"); devRender(); }); });
+        var ti=$("#devTaskTitle"); if(ti) ti.addEventListener("input",function(){ devForm.title=ti.value; });
+        var di=$("#devTaskDesc"); if(di) di.addEventListener("input",function(){ devForm.desc=di.value; });
+        var pa=$("#devPhotoAdd"); if(pa) pa.addEventListener("click",function(){ $("#devPhotoInput").click(); });
+        var pr=$("#devPhotoRemove"); if(pr) pr.addEventListener("click",function(){ devForm.photoBlob=null; devForm.photoUrl=null; $("#devPhotoInput").value=""; devRender(); });
+        var send=$("#devTaskSend"); if(send) send.addEventListener("click", devSendTask);
+        $$("[data-devapprove]").forEach(function(b){ b.addEventListener("click", function(e){ e.stopPropagation(); devApproveTask(b.getAttribute("data-devapprove")); }); });
+        $$("[data-devtask]").forEach(function(el){ devLongPress(el, el.getAttribute("data-devtask")); });
+        var att=$("#devAttBtn"); if(att) att.addEventListener("click",function(){ var b=$("#checkoutBtn"); if(b)b.click(); setTimeout(function(){ loadAll(); },1600); });
+        var nb=$("#devNotifBtn"); if(nb) nb.addEventListener("click",function(){ var b=$("#enableNotifBtn"); if(b)b.click(); setTimeout(devRender,1200); });
+        var mb=$("#devMembersBtn"); if(mb) mb.addEventListener("click",function(){ devPanel=devPanel==="members"?"":"members"; devRender(); });
+        var hb=$("#devHelpBtn"); if(hb) hb.addEventListener("click",async function(){ devPanel=devPanel==="help"?"":"help"; if(devPanel==="help") await devLoadHelp(); devRender(); });
+        var pw=$("#devPwBtn"); if(pw) pw.addEventListener("click",function(){ var b=$("#changePasswordRow"); if(b)b.click(); });
+        var lo=$("#devLogoutBtn"); if(lo) lo.addEventListener("click",function(){
+          devConfirm("Log out?","You can sign in again with your number and password.","Log out",function(){ signOut(); });
+        });
+        $$("[data-devadd]").forEach(function(b){ b.addEventListener("click",async function(){
+          devPeopleIds.push(b.getAttribute("data-devadd")); await devSavePeople(); devRender(); toast("Added to your list");
+        }); });
+        $$("[data-devremove]").forEach(function(b){ b.addEventListener("click",async function(){
+          if (devPeopleIds.length<=1){ toast("At least one person must stay in your list"); return; }
+          devPeopleIds = devPeopleIds.filter(function(id){ return id!==b.getAttribute("data-devremove"); });
+          await devSavePeople(); devRender(); toast("Removed from your list");
+        }); });
+        $$("[data-devleavereason]").forEach(function(inp){ inp.addEventListener("input",function(){ devLeaveReason[inp.getAttribute("data-devleavereason")]=inp.value; }); });
+        $$("[data-devleaveapprove]").forEach(function(b){ b.addEventListener("click",function(){ devDecideLeave(b.getAttribute("data-devleaveapprove"),true); }); });
+        $$("[data-devleavereject]").forEach(function(b){ b.addEventListener("click",function(){ devDecideLeave(b.getAttribute("data-devleavereject"),false); }); });
+        var ht=$("#devHelpText"); if(ht) ht.addEventListener("input",function(){ devHelpText=ht.value; });
+        var hs=$("#devHelpSend"); if(hs) hs.addEventListener("click", devSendHelp);
+      }
+      async function devSendTask(){
+        var title=(devForm.title||"").trim();
+        if(!title){ toast("Write the task first"); return; }
+        var assignee=profilesById[devForm.assigneeId];
+        if(!assignee){ toast("Pick a person first"); return; }
+        var btn=$("#devTaskSend"); if(btn){btn.disabled=true;btn.textContent="Giving task…";}
+        try{
+          var ins=await sb.from("tasks").insert({title:title,description:(devForm.desc||"").trim(),team_id:assignee.team_id||currentUser.teamId,assignee_id:assignee.id,assigned_by_id:currentUser.id,deadline:null,due_time:null,priority:"Normal",after_photo_required:false,status:"assigned"}).select("id").single();
+          if(ins.error) throw ins.error;
+          var taskId=ins.data.id;
+          if(devForm.photoBlob){
+            try{
+              var path=(assignee.team_id||currentUser.teamId)+"/"+taskId+"/before.jpg";
+              await uploadPhoto(path,devForm.photoBlob);
+              await sb.from("tasks").update({before_photo_path:path}).eq("id",taskId);
+            }catch(pe){ toast("Task given, but the photo did not upload"); }
+          }
+          await logActivity(taskId,"assigned","Assigned to "+assignee.name+" by Deviba");
+          await notifyUsers([assignee.id],"assigned",'Deviba assigned you "'+title+'"',{task_id:taskId});
+          devForm={title:"",desc:"",assigneeId:null,photoBlob:null,photoUrl:null,open:false};
+          devTab="tasks";
+          await loadAll();
+          toast("Task given to "+assignee.name);
+        }catch(e){ toast("Could not give the task — try again"); if(btn){btn.disabled=false;btn.textContent="Give task";} }
+      }
+      async function devApproveTask(id){
+        var t=taskById(id); if(!t||!t.submission) return;
+        try{
+          var upd=await sb.from("submissions").update({decision:"approved",decided_at:new Date().toISOString()}).eq("id",t.submission.id).eq("decision","pending").select("id");
+          if(upd.error) throw upd.error;
+          if(!upd.data||!upd.data.length){ await loadAll(); toast("Already decided"); return; }
+          var e2=(await sb.from("tasks").update({status:"completed"}).eq("id",t.id)).error;
+          if(e2) throw e2;
+          await logActivity(t.id,"approved","Approved by Deviba");
+          await notifyUsers([t.assigneeId],"approved",'"'+t.title+'" was approved',{task_id:t.id});
+          await loadAll();
+          toast("Done — "+t.title);
+        }catch(e){ toast("Could not approve — try again"); }
+      }
+      async function devDecideLeave(id,approve){
+        var r=null; leaveRequests.forEach(function(x){ if(x.id===id)r=x; });
+        if(!r) return;
+        try{
+          var patch=approve?{status:"approved",decided_by:currentUser.id,decided_at:new Date().toISOString()}
+            :{status:"rejected",decided_by:currentUser.id,decided_at:new Date().toISOString(),reject_reason:(devLeaveReason[id]||"").trim()||"Not approved"};
+          var e1=(await sb.from("leave_requests").update(patch).eq("id",id).eq("status","pending")).error;
+          if(e1) throw e1;
+          await notifyUsers([r.userId],approve?"leave_approved":"leave_rejected",
+            approve?("Your leave "+leaveTitle(r)+" was approved"):("Your leave "+leaveTitle(r)+" was rejected"),{leave_request_id:id});
+          delete devLeaveReason[id];
+          await loadAll();
+          toast(approve?("Leave approved — "+r.name):("Leave rejected — "+r.name));
+        }catch(e){ toast("Could not save — try again"); }
+      }
+      async function devSendHelp(){
+        var body=(devHelpText||"").trim();
+        if(!body){ toast("Write your message first"); return; }
+        var rohan=rohanProfile();
+        var btn=$("#devHelpSend"); if(btn){btn.disabled=true;btn.textContent="Sending…";}
+        var saved=false;
+        try{
+          var ins=await sb.from("help_messages").insert({sender_id:currentUser.id,recipient_id:rohan?rohan.id:null,body:body}).select("id").single();
+          if(!ins.error) saved=true;
+        }catch(e){}
+        if(rohan) await notifyUsers([rohan.id],"nudge","Help from Deviba: "+body,{});
+        if(!saved){
+          devHelpRows.unshift({body:body,created_at:new Date().toISOString(),seen_at:null,reply_body:null});
+          try{ localStorage.setItem("devibaHelp:"+currentUser.id,JSON.stringify(devHelpRows.slice(0,30))); }catch(e){}
+        } else await devLoadHelp();
+        devHelpText="";
+        devRender();
+        toast("Sent to Rohan");
+      }
+      var devConfirmFn=null;
+      function devConfirm(title,body,yesLabel,fn){
+        $("#devModalTitle").textContent=title;
+        $("#devModalBody").textContent=body;
+        $("#devModalYes").textContent=yesLabel;
+        devConfirmFn=fn;
+        $("#devModal").classList.add("on");
+      }
+      function devLongPress(el,taskId){
+        var timer=null,suppress=false;
+        function start(e){
+          if(e.target.closest("button")) return;
+          suppress=false;
+          timer=setTimeout(function(){
+            suppress=true;
+            var t=taskById(taskId);
+            if(!t) return;
+            if(t.assignedById && t.assignedById!==currentUser.id){ toast("Only tasks you gave can be deleted here"); return; }
+            try{ if(navigator.vibrate)navigator.vibrate(15); }catch(err){}
+            devConfirm("Delete this task?",t.title+" — for "+t.assignee,"Delete",async function(){
+              try{
+                var rpcDel = await sb.rpc("delete_own_task", { p_task_id:t.id });
+                if (!rpcDel.error){ await loadAll(); toast("Task deleted"); return; }
+                await sb.from("task_checklist_items").delete().eq("task_id",t.id);
+                await sb.from("submissions").delete().eq("task_id",t.id);
+                await sb.from("activity_log").delete().eq("task_id",t.id);
+                await sb.from("notifications").delete().eq("task_id",t.id);
+                await sb.from("task_snoozes").delete().eq("task_id",t.id);
+                var err=(await sb.from("tasks").delete().eq("id",t.id)).error;
+                if(err) throw err;
+                await loadAll();
+                toast("Task deleted");
+              }catch(err2){ toast("Could not delete — Rohan can delete it from Admin"); }
+            });
+          },550);
+        }
+        function clear(){ if(timer){clearTimeout(timer);timer=null;} }
+        el.addEventListener("pointerdown",start);
+        el.addEventListener("pointerup",clear);
+        el.addEventListener("pointerleave",clear);
+        el.addEventListener("pointercancel",clear);
+        el.addEventListener("contextmenu",function(e){ e.preventDefault(); });
+        el.addEventListener("click",function(e){ if(suppress){ e.preventDefault(); e.stopPropagation(); suppress=false; } },true);
+      }
+      var helpAdminRows=[];
+      async function renderHelpAdmin(){
+        var card=$("#helpAdminCard"); if(!card) return;
+        var isAdm=currentUser&&currentUser.role==="admin";
+        card.style.display=isAdm?"":"none";
+        if(!isAdm) return;
+        var list=$("#helpAdminList");
+        var ae2=document.activeElement;
+        if (ae2 && card.contains(ae2) && ae2.tagName==="INPUT") return;
+        try{
+          var res=await sb.from("help_messages").select("id,sender_id,body,reply_body,seen_at,created_at").order("created_at",{ascending:false}).limit(20);
+          if(res.error) throw res.error;
+          helpAdminRows=res.data||[];
+        }catch(e){
+          list.innerHTML='<p class="sub">Help messages will appear here after the database update is applied. Until then, Deviba\'s message comes to your Inbox as a notification.</p>';
+          return;
+        }
+        if(!helpAdminRows.length){ list.innerHTML='<p class="sub">No help messages yet.</p>'; return; }
+        list.innerHTML="";
+        helpAdminRows.forEach(function(m){
+          var sender=profilesById[m.sender_id];
+          var div=document.createElement("div");
+          div.style.cssText="padding:.8rem 0;border-top:1px solid var(--hair);";
+          div.innerHTML='<p style="font-weight:600;">'+esc(sender?sender.name:"Deviba")+' · '+esc(relTime(m.created_at))+'</p>'+
+            '<p class="sub" style="margin-top:.3rem;line-height:1.45;">'+esc(m.body)+'</p>'+
+            (m.reply_body?'<p class="sub" style="margin-top:.4rem;">Your reply: '+esc(m.reply_body)+'</p>'
+              :'<div style="display:flex;gap:.5rem;margin-top:.6rem;"><input class="adm-input" style="flex:1;" placeholder="Write your reply" data-helpreply="'+m.id+'"><button class="btn black adm-btn" data-helpreplysend="'+m.id+'">Reply</button></div>');
+          list.appendChild(div);
+          if(!m.seen_at){ sb.from("help_messages").update({seen_at:new Date().toISOString()}).eq("id",m.id).then(function(){},function(){}); }
+        });
+        $$("[data-helpreplysend]").forEach(function(b){
+          b.addEventListener("click",async function(){
+            var id=b.getAttribute("data-helpreplysend");
+            var inp=$('[data-helpreply="'+id+'"]');
+            var txt=inp?inp.value.trim():"";
+            if(!txt){ toast("Write your reply first"); return; }
+            try{
+              var upd=await sb.from("help_messages").update({reply_body:txt,reply_by:currentUser.id,replied_at:new Date().toISOString(),seen_at:new Date().toISOString()}).eq("id",id);
+              if(upd.error) throw upd.error;
+              var m=null; helpAdminRows.forEach(function(x){ if(x.id===id)m=x; });
+              if(m) await notifyUsers([m.sender_id],"nudge","Rohan replied to your help message",{});
+              await renderHelpAdmin();
+              toast("Reply sent");
+            }catch(e){ toast("Could not send the reply — try again"); }
+          });
+        });
+      }
+      $$("#devNav button").forEach(function(b){
+        b.addEventListener("click",function(){ devTab=b.getAttribute("data-devtab"); devRender(); $("#devibaApp").scrollTop=0; });
+      });
+      $("#devModalNo").addEventListener("click",function(){ $("#devModal").classList.remove("on"); devConfirmFn=null; });
+      $("#devModalYes").addEventListener("click",function(){
+        $("#devModal").classList.remove("on");
+        var fn=devConfirmFn; devConfirmFn=null;
+        if(fn) fn();
+      });
+      $("#devPhotoInput").addEventListener("change",function(){
+        var f=this.files&&this.files[0]; if(!f) return;
+        compressPhotoFile(f,function(blob,url){
+          if(!blob){ toast("Could not read that photo"); return; }
+          devForm.photoBlob=blob; devForm.photoUrl=url; devRender();
+        });
+      });
+      var __origLoadAll2 = loadAll;
+      loadAll = async function(){
+        await __origLoadAll2();
+        try{
+          if(isDeviba() && !devPeopleIds) await devLoadPeople();
+          if(isDeviba() && devPanel==="help") await devLoadHelp();
+          devRender();
+          renderHelpAdmin();
+        }catch(e){}
+      };
+      setInterval(function(){ try{ if(isDeviba()) devRender(); else { var a=$("#devibaApp"); if(a)a.classList.remove("on"); } }catch(e){} }, 4000);
 
       /* ---------------- change password (own account only) ----------------
          You > Change password. Supabase updateUser() acts on the signed-in
