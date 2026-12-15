@@ -838,6 +838,18 @@
       .adm-time-wrap input[type="time"]{color:inherit;}
       .adm-time-wrap:not(.has-value) input[type="time"]{color:transparent;}
       .adm-time-wrap:not(.has-value) input[type="time"]::-webkit-datetime-edit{color:transparent;}
+
+      /* v46 collapsible admin cards: tap card to open info inside */
+      .adm-collapse-head{width:100%;display:flex;align-items:center;gap:.75rem;text-align:left;padding:.15rem 0;min-height:3rem;background:none;border:0;color:inherit;font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;}
+      .adm-collapse-head:active{transform:scale(.99);}
+      .adm-collapse-main{flex:1;min-width:0;}
+      .adm-collapse-status{display:block;margin-top:.3rem;color:var(--sec);font-size:.92rem;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+      .adm-collapse-chev{flex:none;width:2rem;height:2rem;border-radius:50%;border:1px solid var(--hair);display:flex;align-items:center;justify-content:center;color:var(--sec);transition:transform .32s cubic-bezier(.32,.72,.24,1),background .2s;}
+      .adm-card.open .adm-collapse-chev{transform:rotate(90deg);}
+      .adm-collapse-body{display:grid;grid-template-rows:0fr;transition:grid-template-rows .38s cubic-bezier(.32,.72,.24,1),opacity .28s ease;opacity:0;}
+      .adm-card.open .adm-collapse-body{grid-template-rows:1fr;opacity:1;}
+      .adm-collapse-clip{overflow:hidden;min-height:0;}
+      @media (prefers-reduced-motion:reduce){.adm-collapse-body,.adm-collapse-chev{transition:none;}}
       .you-logout-card{padding:.65rem;}
       /* v42 Rohan Help card + full-screen chat */
       .help-card-row{width:100%;display:flex;align-items:center;gap:.9rem;text-align:left;padding:.35rem 0;min-height:4rem;}
@@ -1405,8 +1417,12 @@
         </div>
 
         
-        <div class="card adm-card" style="margin-top:0.75rem;">
-          <p class="adm-title">CHECK-IN REMINDER</p>
+        <div class="card adm-card" id="ciReminderCard" style="margin-top:0.75rem;">
+          <button class="adm-collapse-head" id="ciReminderToggle" aria-expanded="false" aria-controls="ciReminderBody">
+            <span class="adm-collapse-main"><span class="adm-title">CHECK-IN REMINDER</span><span class="adm-collapse-status" id="ciReminderStatus">Off</span></span>
+            <span class="adm-collapse-chev"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 5.5L16 12l-6.5 6.5"/></svg></span>
+          </button>
+          <div class="adm-collapse-body" id="ciReminderBody" inert><div class="adm-collapse-clip">
           <div class="adm-inner">
             <p class="sub">Optional. Set your shift time and we will remind you to check in. No reminder if you have already checked in or are on approved leave.</p>
             <label class="adm-field" style="margin-top:.9rem;"><span>Reminder time</span><span class="adm-time-wrap" data-time-wrap><input type="time" id="ciReminderTime" class="adm-input" aria-label="Reminder time"><span class="adm-ph">10:00 AM</span></span></label>
@@ -1416,10 +1432,15 @@
             </div>
             <p class="sub" id="ciReminderState" style="margin-top:.65rem;">Off</p>
           </div>
+          </div></div>
         </div>
 
         <div class="card adm-card" id="adminToolsCard" style="margin-top:0.75rem; display:none;">
-          <p class="adm-title">ADMIN TOOLS</p>
+          <button class="adm-collapse-head" id="adminToolsToggle" aria-expanded="false" aria-controls="adminToolsBody">
+            <span class="adm-collapse-main"><span class="adm-title">ADMIN TOOLS</span><span class="adm-collapse-status">Attendance, members, report, backup</span></span>
+            <span class="adm-collapse-chev"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 5.5L16 12l-6.5 6.5"/></svg></span>
+          </button>
+          <div class="adm-collapse-body" id="adminToolsBody" inert><div class="adm-collapse-clip">
           <div class="adm-inner">
             <p class="sub">Attendance correction, member on/off, report, backup and activity.</p>
             <label class="adm-label" for="admMember" style="margin-top:.9rem;">Member</label>
@@ -1439,6 +1460,7 @@
             </div>
             <div id="admActivityList" style="margin-top:0.75rem;"></div>
           </div>
+          </div></div>
         </div>
 
         <div class="card adm-card" id="helpAdminCard" style="margin-top:0.75rem; display:none;">
@@ -8700,6 +8722,20 @@
 
       /* ---- v34: check-in reminder (opt-in) + admin tools ---- */
       function ciReminderKey(){ return "ciReminder:" + (currentUser && currentUser.id || ""); }
+      /* v46: collapsible CHECK-IN REMINDER / ADMIN TOOLS cards */
+      function wireAdmCollapse(cardId, btnId){
+        var card = document.getElementById(cardId), btn = document.getElementById(btnId);
+        if (!card || !btn || btn.dataset.wired) return;
+        btn.dataset.wired = "1";
+        btn.addEventListener("click", function(){
+          var open = card.classList.toggle("open");
+          btn.setAttribute("aria-expanded", open ? "true" : "false");
+          var body = document.getElementById(btn.getAttribute("aria-controls"));
+          if (body){ if (open) body.removeAttribute("inert"); else body.setAttribute("inert",""); }
+        });
+      }
+      wireAdmCollapse("ciReminderCard", "ciReminderToggle");
+      wireAdmCollapse("adminToolsCard", "adminToolsToggle");
       function renderCiReminder(){
         var el = $("#ciReminderState"); if (!el) return;
         var v = "";
@@ -8709,6 +8745,8 @@
         syncAdmTimePlaceholders();
         if (v){ $("#ciReminderTime").value = v; el.textContent = "On — reminder at " + v + " if you have not checked in."; syncAdmTimePlaceholders(); }
         else el.textContent = "Off";
+        var stEl = $("#ciReminderStatus");
+        if (stEl) stEl.textContent = v ? ("On — " + v) : "Off";
       }
       async function saveCiReminder(timeVal){
         try { if (timeVal) localStorage.setItem(ciReminderKey(), timeVal); else localStorage.removeItem(ciReminderKey()); } catch(e){}
