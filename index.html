@@ -836,6 +836,25 @@
       .adm-time-wrap:not(.has-value) input[type="time"]{color:transparent;}
       .adm-time-wrap:not(.has-value) input[type="time"]::-webkit-datetime-edit{color:transparent;}
       .you-logout-card{padding:.65rem;}
+      /* v42 Rohan Help card + full-screen chat */
+      .help-card-row{width:100%;display:flex;align-items:center;gap:.9rem;text-align:left;padding:.35rem 0;min-height:4rem;}
+      .help-card-row:active{transform:scale(.99);}
+      .help-card-ava{width:3.4rem;height:3.4rem;border-radius:50%;background:#202C33;color:#E9EDEF;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:1.3rem;flex:none;border:2px solid #B07D2B;}
+      .help-card-main{flex:1;min-width:0;}
+      .help-card-name{font-size:1.12rem;font-weight:650;line-height:1.25;}
+      .help-card-preview{color:var(--sec);font-size:.92rem;margin-top:.18rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+      .help-card-side{display:flex;flex-direction:column;align-items:flex-end;gap:.4rem;flex:none;}
+      .help-card-time{color:var(--sec);font-size:.8rem;font-weight:600;}
+      .help-unread{min-width:1.55rem;height:1.55rem;padding:0 .4rem;border-radius:999px;background:#00A884;color:#fff;font-size:.82rem;font-weight:700;display:none;align-items:center;justify-content:center;}
+      .help-unread.on{display:inline-flex;}
+      #scr-helpchat{padding:0;overflow:hidden;background:#0B141A;}
+      #scr-helpchat.active{display:flex;flex-direction:column;}
+      #helpAdminChatPage{flex:1;min-height:0;display:flex;flex-direction:column;}
+      .adm-help-full{flex:1;min-height:0;display:flex;flex-direction:column;border-radius:0;overflow:hidden;}
+      .adm-help-full .wa-head{flex:none;padding-top:calc(.8rem + env(safe-area-inset-top));}
+      .adm-help-full .wa-chat{flex:1;min-height:0;max-height:none;}
+      .adm-help-full .wa-inputbar{flex:none;padding-bottom:calc(.6rem + env(safe-area-inset-bottom));}
+      .adm-help-note{flex:1;display:flex;align-items:center;justify-content:center;padding:2rem;text-align:center;color:#8696A0;line-height:1.55;font-size:1rem;}
       .you-logout-card .logout-btn{margin:0;width:100%;}
       #devibaApp{position:fixed;inset:0;z-index:55;background:#F7F3EC;color:#23201B;overflow-y:auto;display:none;font-family:"Inter",-apple-system,sans-serif;}
       #devibaApp.on{display:block;}
@@ -1319,10 +1338,20 @@
         </div>
 
         <div class="card adm-card" id="helpAdminCard" style="margin-top:0.75rem; display:none;">
-          <p class="adm-title">HELP MESSAGES</p>
+          <p class="adm-title">HELP</p>
           <div class="adm-inner">
-            <p class="sub">Messages from Deviba. Your reply shows in her Help screen.</p>
-            <div id="helpAdminList" style="margin-top:0.5rem;"></div>
+            <button class="help-card-row" id="helpAdminOpen" aria-label="Open Help chat with Deviba">
+              <span class="help-card-ava" id="helpAdminAva">D</span>
+              <span class="help-card-main">
+                <span class="help-card-name" id="helpAdminName">Deviba</span>
+                <span class="help-card-preview" id="helpAdminPreview" style="display:block;">Messages from Deviba. Your reply shows in her Help screen.</span>
+              </span>
+              <span class="help-card-side">
+                <span class="help-card-time" id="helpAdminTime"></span>
+                <span class="help-unread" id="helpAdminUnread"></span>
+              </span>
+              <span class="chev"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 5.5L16 12l-6.5 6.5"/></svg></span>
+            </button>
           </div>
         </div>
 
@@ -1657,6 +1686,11 @@
         <button class="btn accent" id="workAddBtn" style="margin-top:1rem;">+ Log work</button>
         <div id="workList" style="margin-top:0.25rem;"></div>
         <div class="card empty-note" id="workEmpty" style="display:none; margin-top:1rem;">No work logged yet — tap Log work to add what you did today.</div>
+      </section>
+
+      <!-- ================= HELP CHAT (Admin, full screen) ================= -->
+      <section class="screen" id="scr-helpchat" data-tab="you">
+        <div id="helpAdminChatPage"></div>
       </section>
 
       <!-- ================= DOCK ================= -->
@@ -3089,7 +3123,7 @@
           scr.classList.add(navDirection === "back" ? "enter-back" : "enter-fwd");
         }
         /* the dock is hidden while the Login screen is shown */
-        $("#dock").style.display = name === "login" ? "none" : "";
+        $("#dock").style.display = (name === "login" || name === "helpchat") ? "none" : "";
         if (tab !== currentTab && Object.prototype.hasOwnProperty.call(TAB_SLOT, tab)){
           currentTab = tab;
           $$(".dock-item").forEach(function(b){ b.classList.toggle("on", b.getAttribute("data-dock") === tab); });
@@ -9074,14 +9108,74 @@
         el.addEventListener("click",function(e){ if(suppress){ e.preventDefault(); e.stopPropagation(); suppress=false; } },true);
       }
       var helpAdminRows=[], helpAdminDraft="", helpAdminLastHtml=null, helpAdminDbOk=true;
+      function helpAdminSenderName(){
+        var name="Deviba";
+        helpAdminRows.forEach(function(m){ if(m.sender_id!==currentUser.id && profilesById[m.sender_id]) name=profilesById[m.sender_id].name; });
+        return name;
+      }
+      function helpAdminUpdateCard(){
+        var name=helpAdminSenderName();
+        var ava=$("#helpAdminAva"), nm=$("#helpAdminName"), pv=$("#helpAdminPreview"), tm=$("#helpAdminTime"), bd=$("#helpAdminUnread");
+        if(ava) ava.textContent=name.charAt(0)||"D";
+        if(nm) nm.textContent=name;
+        if(!helpAdminDbOk){
+          if(pv) pv.textContent="Database update pending — her message comes to your Inbox.";
+          if(tm) tm.textContent="";
+          if(bd){ bd.textContent=""; bd.classList.remove("on"); }
+          return;
+        }
+        var unread=0;
+        helpAdminRows.forEach(function(m){ if(m.sender_id!==currentUser.id && !m.seen_at && !m.reply_body) unread++; });
+        if(bd){ bd.textContent=unread?String(unread):""; bd.classList.toggle("on", unread>0); }
+        var latest=helpAdminRows[0];
+        if(!latest){
+          if(pv) pv.textContent="No messages yet. Tap to open the chat.";
+          if(tm) tm.textContent="";
+          return;
+        }
+        var preview, ts;
+        if(latest.reply_body){ preview="You: "+latest.reply_body; ts=latest.replied_at||latest.created_at; }
+        else if(latest.sender_id===currentUser.id){ preview="You: "+latest.body; ts=latest.created_at; }
+        else { preview=latest.body; ts=latest.created_at; }
+        if(pv) pv.textContent=preview;
+        if(tm) tm.textContent=waTime(ts);
+      }
+      function helpAdminRenderChat(){
+        var page=$("#helpAdminChatPage"); if(!page) return;
+        var name=helpAdminSenderName();
+        var html;
+        if(!helpAdminDbOk){
+          html='<div class="wa-wrap wa-dark adm-help-full">'+
+            '<div class="wa-head"><button class="wa-back" id="admHelpBack" aria-label="Back">\u2039</button><div class="wa-ava">'+esc(name.charAt(0))+'</div><div><p class="wa-name">'+esc(name)+'</p><p class="wa-sub">Help chat</p></div></div>'+
+            '<div class="adm-help-note">Help chat will appear here after the database update is applied.<br>Until then, Deviba\'s message comes to your Inbox as a notification.</div></div>';
+        } else {
+          html='<div class="wa-wrap wa-dark adm-help-full">'+
+            '<div class="wa-head"><button class="wa-back" id="admHelpBack" aria-label="Back">\u2039</button><div class="wa-ava">'+esc(name.charAt(0))+'</div><div><p class="wa-name">'+esc(name)+'</p><p class="wa-sub">Help chat</p></div></div>'+
+            '<div class="wa-chat" id="admWaChat">'+waThreadHtml(helpAdminRows, currentUser.id)+'</div>'+
+            '<div class="wa-inputbar"><input class="wa-input" id="admHelpText" placeholder="Message" autocomplete="off" value="'+esc(helpAdminDraft)+'" />'+
+            '<button class="wa-send" id="admHelpSend" aria-label="Send reply">'+waSendSvg()+'</button></div></div>';
+        }
+        if(html===helpAdminLastHtml) return;
+        helpAdminLastHtml=html;
+        page.innerHTML=html;
+        var back=$("#admHelpBack");
+        if(back) back.addEventListener("click",function(){ goBack("you"); });
+        var chat=$("#admWaChat"); if(chat) chat.scrollTop=chat.scrollHeight;
+        var inp=$("#admHelpText");
+        if(inp){
+          inp.addEventListener("input",function(){ helpAdminDraft=inp.value; });
+          inp.addEventListener("keydown",function(e){ if(e.key==="Enter"){ e.preventDefault(); admSendHelpReply(); } });
+        }
+        var sendBtn=$("#admHelpSend"); if(sendBtn) sendBtn.addEventListener("click", admSendHelpReply);
+      }
       async function renderHelpAdmin(){
         var card=$("#helpAdminCard"); if(!card) return;
         var isAdm=currentUser&&currentUser.role==="admin";
         card.style.display=isAdm?"":"none";
         if(!isAdm) return;
-        var list=$("#helpAdminList");
+        var page=$("#helpAdminChatPage");
         var ae2=document.activeElement;
-        if (ae2 && card.contains(ae2) && ae2.tagName==="INPUT") return;
+        if (ae2 && page && page.contains(ae2) && ae2.tagName==="INPUT") return;
         try{
           var res=await sb.from("help_messages").select("id,sender_id,recipient_id,body,reply_body,seen_at,replied_at,created_at").order("created_at",{ascending:false}).limit(50);
           if(res.error) throw res.error;
@@ -9089,12 +9183,12 @@
           helpAdminDbOk=true;
         }catch(e){
           helpAdminDbOk=false;
-          list.innerHTML='<p class="sub">Help chat will appear here after the database update is applied. Until then, Deviba\'s message comes to your Inbox as a notification.</p>';
-          helpAdminLastHtml=null;
+          helpAdminUpdateCard();
+          if(currentScreen==="helpchat") helpAdminRenderChat();
           return;
         }
-        /* Seen only when Rohan is actually on the You screen reading. */
-        if(currentScreen==="you"){
+        /* Seen only when Rohan actually opens the full-screen chat. */
+        if(currentScreen==="helpchat"){
           helpAdminRows.forEach(function(m){
             if(m.sender_id!==currentUser.id && !m.seen_at){
               m.seen_at=new Date().toISOString();
@@ -9102,24 +9196,15 @@
             }
           });
         }
-        var senderName="Deviba";
-        helpAdminRows.forEach(function(m){ if(m.sender_id!==currentUser.id && profilesById[m.sender_id]) senderName=profilesById[m.sender_id].name; });
-        var html='<div class="wa-wrap wa-dark">'+
-          '<div class="wa-head"><div class="wa-ava">'+esc(senderName.charAt(0))+'</div><div><p class="wa-name">'+esc(senderName)+'</p><p class="wa-sub">Help chat</p></div></div>'+
-          '<div class="wa-chat" id="admWaChat">'+waThreadHtml(helpAdminRows, currentUser.id)+'</div>'+
-          '<div class="wa-inputbar"><input class="wa-input" id="admHelpText" placeholder="Message" autocomplete="off" value="'+esc(helpAdminDraft)+'" />'+
-          '<button class="wa-send" id="admHelpSend" aria-label="Send reply">'+waSendSvg()+'</button></div></div>';
-        if(html===helpAdminLastHtml) return;
-        helpAdminLastHtml=html;
-        list.innerHTML=html;
-        var chat=$("#admWaChat"); if(chat) chat.scrollTop=chat.scrollHeight;
-        var inp=$("#admHelpText");
-        if(inp){
-          inp.addEventListener("input",function(){ helpAdminDraft=inp.value; });
-          inp.addEventListener("keydown",function(e){ if(e.key==="Enter"){ e.preventDefault(); admSendHelpReply(); } });
-        }
-        var sb2=$("#admHelpSend"); if(sb2) sb2.addEventListener("click", admSendHelpReply);
+        helpAdminUpdateCard();
+        if(currentScreen==="helpchat") helpAdminRenderChat();
       }
+      var helpAdminOpenBtn=$("#helpAdminOpen");
+      if(helpAdminOpenBtn) helpAdminOpenBtn.addEventListener("click",function(){
+        navTo("helpchat");
+        helpAdminLastHtml=null;
+        renderHelpAdmin();
+      });
       async function admSendHelpReply(){
         var txt=(helpAdminDraft||"").trim();
         if(!txt){ toast("Write your reply first"); return; }
@@ -9195,7 +9280,7 @@
           devRender();
         } else {
           var a=$("#devibaApp"); if(a){a.classList.remove("on");a.classList.remove("dev-sub-open");} devPanel="";
-          if(currentUser && currentUser.role==="admin" && currentScreen==="you") renderHelpAdmin();
+          if(currentUser && currentUser.role==="admin" && (currentScreen==="you" || currentScreen==="helpchat")) renderHelpAdmin();
         }
       }catch(e){} }, 4000);
 
