@@ -17,7 +17,7 @@
    index.html must replace the cached shell on installed phones.
    Bumped v6 -> v7 with leave (no balance), geofenced check-out and
    the unified Inbox approvals (2026-12-10). */
-const CACHE = 'ouroboros-app-v42';
+const CACHE = 'ouroboros-app-v43';
 const CORE = [
   './',
   'index.html',
@@ -27,6 +27,7 @@ const CORE = [
   'icon-512.png',
   'icon-512-maskable.png',
   'apple-touch-icon.png',
+  'logo-transparent.png',
   'fonts/InterVariable.woff2',
 ];
 
@@ -59,13 +60,19 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
 
   if (req.mode === 'navigate') {
-    // Network first for pages so updates flow; fall back to cache offline.
+    // Cache first so the app opens instantly like a native app — no
+    // blank/reload flash. Fresh HTML is fetched in the background and
+    // cached for next open; a new service worker still surfaces the
+    // in-app "Update now" banner, so updates are never forced mid-task.
     event.respondWith(
-      fetch(req).then((res) => {
-        const copy = res.clone();
-        caches.open(CACHE).then((c) => c.put('./', copy)).catch(() => {});
-        return res;
-      }).catch(() => caches.match('./'))
+      caches.match('./').then((cached) => {
+        const network = fetch(req).then((res) => {
+          const copy = res.clone();
+          caches.open(CACHE).then((c) => c.put('./', copy)).catch(() => {});
+          return res;
+        }).catch(() => cached);
+        return cached || network;
+      })
     );
     return;
   }

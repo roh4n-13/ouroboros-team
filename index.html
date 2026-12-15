@@ -6,6 +6,7 @@
     <meta name="color-scheme" content="dark" />
     <link rel="manifest" href="manifest.webmanifest" />
     <meta name="theme-color" content="#1C1C1E" />
+    <style>html,body{background:#1C1C1E;margin:0}</style>
     <meta name="description" content="Ouroboros App — tasks, attendance and photo proof for Ouroboros Art Hub teams." />
     <link rel="apple-touch-icon" href="apple-touch-icon.png" />
     <meta name="mobile-web-app-capable" content="yes" />
@@ -687,8 +688,10 @@
       body.dark .sheet-backdrop, body.dark .picker-backdrop{ background:rgba(0,0,0,.55); }
 
       /* ---------- Boot splash (covers the login screen until the saved session is checked) ---------- */
-      #bootSplash{ position:fixed; inset:0; z-index:999; background:#1C1C1E; display:flex; align-items:center; justify-content:center; }
-      #bootSplash.hide{ display:none; }
+      #bootSplash{ position:fixed; inset:0; z-index:999; background:#1C1C1E; display:flex; align-items:center; justify-content:center; opacity:1; transition:opacity .45s ease; }
+      #bootSplash.hide{ opacity:0; pointer-events:none; visibility:hidden; transition:opacity .45s ease, visibility 0s .5s; }
+      .skel{ border-radius:.625rem; background:linear-gradient(100deg,rgba(128,128,140,.16) 40%,rgba(128,128,140,.34) 50%,rgba(128,128,140,.16) 60%); background-size:200% 100%; animation:skelShimmer 1.3s ease-in-out infinite; }
+      @keyframes skelShimmer{ from{ background-position:120% 0; } to{ background-position:-80% 0; } }
       .boot-inner{ display:flex; flex-direction:column; align-items:center; gap:1rem; animation:bootFade .7s ease both; }
       .boot-logo{ width:5.5rem; height:5.5rem; filter:drop-shadow(0 0 1.25rem rgba(212,160,36,.35)); animation:bootSpin 2.4s linear infinite; }
       @keyframes bootSpin{ to{ transform:rotate(360deg); } }
@@ -858,6 +861,8 @@
       .you-logout-card .logout-btn{margin:0;width:100%;}
       #devibaApp{position:fixed;inset:0;z-index:55;background:#F7F3EC;color:#23201B;overflow-y:auto;display:none;font-family:"Inter",-apple-system,sans-serif;}
       #devibaApp.on{display:block;}
+      body.dev-boot .phone{visibility:hidden;}
+      body.dev-boot{background:#F7F3EC;}
       .dev-inner{max-width:27rem;margin:0 auto;padding:calc(1.4rem + env(safe-area-inset-top)) 1rem 7.5rem;}
       .dev-hello{font-family:Georgia,"Times New Roman",serif;font-size:2.3rem;font-weight:500;letter-spacing:-.01em;}
       .dev-sub{color:#7A7264;margin-top:.3rem;font-size:.95rem;}
@@ -2298,6 +2303,7 @@
       var photoUrlCache = {};
       var subsByTask = {}, checklistByTask = {}, activityByTask = {};
       var rtChannel = null, rtTimer = null, loadSeq = 0;
+      var dataReady = false; /* true once real (or cached) data is on screen — until then widgets show skeleton, never "0 of 0" */
       function teamByName(name){ var f = null; allTeams.forEach(function(t){ if (t.name === name) f = t; }); return f; }
       /* All admins (there can be more than one now — Rohan + Rahul
          Sir). Approvals and notifications go to EVERY admin, not
@@ -2428,6 +2434,89 @@
         return t;
       }
       /* ---- load everything, rebuild the in-memory model, re-render ---- */
+
+      /* ---- Instant-open snapshot (v43): last-loaded data is cached on
+         the phone and rendered the moment the app opens, like a native
+         app; fresh data then replaces it silently in the background.
+         No blank screen, no "0 of 0", no reload flash. ---- */
+      function snapshotKey(uid){ return "ouroSnapshot:v1:" + uid; }
+      function saveSnapshot(){
+        try{
+          if (!currentUser || !currentUser.id || !allProfiles.length) return;
+          var snap = {
+            savedAt: Date.now(), date: todayIST(), acct: currentUser,
+            allTeams: allTeams, allProfiles: allProfiles,
+            tasks: tasks.slice(0, 300), rosterProfiles: rosterProfiles,
+            attStateByPhone: attStateByPhone, attHistRows: attHistRows.slice(0, 300),
+            leaveRequests: leaveRequests, announcements: announcements,
+            annPhotoUrlCache: annPhotoUrlCache, photoUrlCache: photoUrlCache,
+            notificationsList: notificationsList, feedItems: feedItems, unreadCount: unreadCount,
+            checkinRequests: checkinRequests, checkoutRequests: checkoutRequests,
+            workLogs: workLogs, centreSettings: centreSettings, mySnoozes: mySnoozes
+          };
+          localStorage.setItem(snapshotKey(currentUser.id), JSON.stringify(snap));
+        }catch(e){}
+      }
+      function restoreSnapshot(uid){
+        try{
+          var raw = localStorage.getItem(snapshotKey(uid));
+          if (!raw) return false;
+          var snap = JSON.parse(raw);
+          if (!snap || !snap.acct || snap.acct.id !== uid || !snap.allProfiles || !snap.allProfiles.length) return false;
+          var sameDay = snap.date === todayIST();
+          allTeams = snap.allTeams || []; teamsById = {};
+          allTeams.forEach(function(tm){ teamsById[tm.id] = tm; });
+          allProfiles = snap.allProfiles; profilesById = {}; profilesByName = {};
+          allProfiles.forEach(function(p){ profilesById[p.id] = p; profilesByName[p.name] = p; });
+          tasks = snap.tasks || [];
+          rosterProfiles = snap.rosterProfiles || [];
+          attStateByPhone = sameDay ? (snap.attStateByPhone || {}) : {};
+          if (!sameDay) rosterProfiles.forEach(function(r){ r.status = "none"; r.inTime = ""; r.outTime = ""; r.dur = ""; r.total = ""; r.onLeave = false; });
+          attHistRows = snap.attHistRows || [];
+          leaveRequests = snap.leaveRequests || [];
+          announcements = snap.announcements || [];
+          annPhotoUrlCache = snap.annPhotoUrlCache || {};
+          photoUrlCache = snap.photoUrlCache || {};
+          notificationsList = snap.notificationsList || [];
+          feedItems = snap.feedItems || [];
+          unreadCount = snap.unreadCount || 0;
+          checkinRequests = snap.checkinRequests || [];
+          checkoutRequests = snap.checkoutRequests || [];
+          workLogs = snap.workLogs || [];
+          centreSettings = snap.centreSettings || null;
+          mySnoozes = snap.mySnoozes || {};
+          setUser(snap.acct);
+          dataReady = true;
+          return true;
+        }catch(e){ return false; }
+      }
+      function clearSnapshot(uid){ try{ localStorage.removeItem(snapshotKey(uid)); }catch(e){} }
+      /* Cached account type: on open AND refresh, Deviba's phone must
+         never flash the regular dark app, and a regular phone must
+         never flash Deviba's view. The type is remembered per user id
+         and applied before the splash lifts. */
+      function cacheAcctType(uid, dev){
+        try{ localStorage.setItem("ouroAcctType:" + uid, dev ? "deviba" : "regular"); }catch(e){}
+      }
+      function cachedAcctType(uid){
+        try{ return localStorage.getItem("ouroAcctType:" + uid); }catch(e){ return null; }
+      }
+      function showDevibaShell(){
+        document.body.classList.add("dev-boot");
+        var app = $("#devibaApp");
+        if (app){
+          app.classList.add("on");
+          var inner = $("#devInner");
+          if (inner && !inner.innerHTML){
+            inner.innerHTML = '<div style="padding:2.5rem 1.25rem;"><p style="font-size:.75rem;letter-spacing:.18em;color:#A87F2D;font-weight:700;">OUROBOROS ART HUB</p><h1 style="font-family:Georgia,serif;font-size:2rem;margin:.5rem 0 1.5rem;color:#23201B;">Hello Deviba</h1><div class="skel" style="height:7rem;border-radius:1.25rem;margin-bottom:1rem;"></div><div class="skel" style="height:7rem;border-radius:1.25rem;"></div></div>';
+          }
+        }
+      }
+      function hideDevibaShell(){
+        document.body.classList.remove("dev-boot");
+        var app = $("#devibaApp");
+        if (app && !isDeviba()) app.classList.remove("on");
+      }
       async function loadAll(){
         if (!sb || !currentUser || !currentUser.id) return;
         var seq = ++loadSeq;
@@ -2594,7 +2683,9 @@
            the pre-move counts until the next 20 s tick. A newer load
            in flight will re-render again with its own data. */
         if (seq !== loadSeq){ renderAll(); return; }
+        dataReady = true;
         renderAll();
+        saveSnapshot();
       }
       function renderAll(){
         renderTodayWidgets();
@@ -2705,13 +2796,33 @@
       }
       async function bootUser(authUser){
         if (!sb) return false;
+        /* Instant open: render last-loaded data from the phone cache
+           right away (native-app feel), verify + refresh silently. */
+        var cachedType = cachedAcctType(authUser.id);
+        if (cachedType === "deviba") showDevibaShell();
+        else hideDevibaShell();
+        var hadCache = restoreSnapshot(authUser.id);
+        if (hadCache) cacheAcctType(authUser.id, isDeviba());
+        if (hadCache){
+          applyUser();
+          navDirection = "fade";
+          navStack = [{ type:"screen", name:"today" }];
+          try{ history.replaceState({ tt:"today" }, ""); }catch(e){}
+          showScreen("today");
+          renderAll();
+          try{ devRender(); }catch(e){}
+          hideBootSplash();
+        }
         var res = await sb.from("profiles").select("id,name,phone,role,team_id,is_active").eq("id", authUser.id).maybeSingle();
         if (res.error){
+          hideBootSplash();
           await sb.auth.signOut();
           loginFail("Couldn't load your profile — check your connection and try again.", false, false);
           return false;
         }
         if (!res.data || !res.data.is_active){
+          hideBootSplash();
+          clearSnapshot(authUser.id);
           await sb.auth.signOut();
           loginFail("Ask your Admin — your account isn't set up yet.", false, false);
           return false;
@@ -2723,6 +2834,8 @@
           team = tr.data || null;
         }
         setUser(buildAcct(prof, team));
+        cacheAcctType(authUser.id, isDeviba());
+        if (isDeviba()) showDevibaShell(); else hideDevibaShell();
         applyUser();
         navDirection = "fade";
         navStack = [{ type:"screen", name:"today" }];
@@ -2739,10 +2852,18 @@
         /* First sign-in on this device: ask for notification permission
            right away (once), so nobody has to find the toggle. */
         maybeAskPush();
-        /* Data loads in the background — the Today screen is already up,
-           so the splash hides in ~1s instead of waiting ~5s for every
-           list on slow data. Lists fill in as the data arrives. */
-        loadAll().catch(function(){});
+        /* With cache, fresh data replaces it silently in the background.
+           Without cache (first open on this phone) the branded splash
+           stays until real data is on screen — never a half-loaded
+           "0 of 0" Today. 8 s cap so slow data never traps anyone. */
+        if (hadCache){
+          loadAll().catch(function(){});
+        } else {
+          await Promise.race([
+            loadAll().catch(function(){}),
+            new Promise(function(r){ setTimeout(r, 8000); })
+          ]);
+        }
         return true;
       }
       async function syncNotifState(){
@@ -3266,6 +3387,9 @@
         try{ if (window.TeamTaskPush && currentUser && currentUser.id) await window.TeamTaskPush.disablePush(sb, currentUser.id); }catch(e){}
         if (rtChannel){ try{ sb.removeChannel(rtChannel); }catch(e){} rtChannel = null; }
         try{ if (sb) await sb.auth.signOut(); }catch(e){}
+        if (currentUser && currentUser.id){ clearSnapshot(currentUser.id); try{ localStorage.removeItem("ouroAcctType:" + currentUser.id); }catch(e){} }
+        document.body.classList.remove("dev-boot");
+        dataReady = false;
         setUser(SIGNED_OUT_USER);
         tasks = []; rosterProfiles = []; leaveRequests = []; attHistRows = []; feedItems = []; notificationsList = []; announcements = []; annPhotoUrlCache = {};
         attStateByPhone = {};
@@ -4146,6 +4270,11 @@
          see the team Who's Here list). */
       function renderTodayWidgets(){
         var A = $("#attWidget"), B = $("#inTodayWidget");
+        if (!dataReady && !rosterProfiles.length){
+          var sk = '<p class="w-label">&nbsp;</p><div class="skel" style="height:2.25rem;width:65%;margin:.375rem 0;"></div><div class="skel" style="height:.875rem;width:85%;"></div>';
+          A.innerHTML = sk; B.innerHTML = sk;
+          return;
+        }
         if (role === "member"){
           var mine = tasks.filter(function(t){ return isMine(t); });
           var pend = mine.filter(function(t){ return !t.done; }).length;
@@ -4217,6 +4346,11 @@
             }, motionFx() ? 420 : 60);
           });
           slot.appendChild(card);
+        } else if (!dataReady && !tasks.length) {
+          var skc = document.createElement("div");
+          skc.className = "card next-clear";
+          skc.innerHTML = '<div class="skel" style="height:1.125rem;width:70%;margin:0 auto;"></div>';
+          slot.appendChild(skc);
         } else {
           var clear = document.createElement("div");
           clear.className = "card next-clear" + (animate ? " enter" : "");
@@ -9513,6 +9647,7 @@
         sb.auth.onAuthStateChange(function(event){
           if (event === "SIGNED_OUT" && currentUser && currentUser.id){
             if (rtChannel){ try{ sb.removeChannel(rtChannel); }catch(e){} rtChannel = null; }
+            document.body.classList.remove("dev-boot");
             setUser(SIGNED_OUT_USER);
             tasks = []; rosterProfiles = []; leaveRequests = []; attHistRows = []; feedItems = []; notificationsList = []; announcements = []; annPhotoUrlCache = {};
             attStateByPhone = {};
