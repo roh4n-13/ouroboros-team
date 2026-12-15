@@ -1068,6 +1068,33 @@
         <div class="boot-bar"><i></i></div>
       </div>
     </div>
+    <script>
+      /* v45 boot watchdog: NEVER trap anyone on a blank/cream screen.
+         If boot has not finished in 9s (hung network, JS error, stuck
+         cached shell), force the splash away and show login/app. */
+      window.__bootDone = false;
+      setTimeout(function(){
+        if (window.__bootDone) return;
+        try{
+          var sp = document.getElementById("bootSplash");
+          if (sp) sp.classList.add("hide");
+          document.body.classList.remove("dev-boot");
+          var dev = document.getElementById("devibaApp");
+          var devReal = dev && dev.classList.contains("on") && document.getElementById("devInner") &&
+                        document.getElementById("devInner").querySelector(".dev-card,.dev-nav,.wa-wrap");
+          if (!devReal){
+            if (dev) dev.classList.remove("on");
+            var anyActive = document.querySelector(".screen.active:not(#scr-login)");
+            if (!anyActive){
+              document.querySelectorAll(".screen").forEach(function(x){ x.classList.remove("active"); });
+              var login = document.getElementById("scr-login");
+              if (login) login.classList.add("active");
+              var dock = document.getElementById("dock"); if (dock) dock.style.display = "none";
+            }
+          }
+        }catch(e){}
+      }, 9000);
+    </script>
     <div class="phone" id="phone">
 
       <!-- ================= LOGIN ================= -->
@@ -2890,15 +2917,27 @@
           try{ devRender(); }catch(e){}
           hideBootSplash();
         }
-        var res = await sb.from("profiles").select("id,name,phone,role,team_id,is_active").eq("id", authUser.id).maybeSingle();
+        var res;
+        try{
+          res = await Promise.race([
+            sb.from("profiles").select("id,name,phone,role,team_id,is_active").eq("id", authUser.id).maybeSingle(),
+            new Promise(function(_, rej){ setTimeout(function(){ rej(new Error("profile-timeout")); }, 8000); })
+          ]);
+        }catch(e){ res = { error:e, data:null }; }
         if (res.error){
           hideBootSplash();
-          await sb.auth.signOut();
+          if (hadCache){ window.__bootDone = true; return true; }
+          document.body.classList.remove("dev-boot");
+          var da = $("#devibaApp"); if (da) da.classList.remove("on");
+          try{ await sb.auth.signOut(); }catch(e){}
           loginFail("Couldn't load your profile — check your connection and try again.", false, false);
+          window.__bootDone = true;
           return false;
         }
         if (!res.data || !res.data.is_active){
           hideBootSplash();
+          document.body.classList.remove("dev-boot");
+          var da2 = $("#devibaApp"); if (da2) da2.classList.remove("on");
           clearSnapshot(authUser.id);
           await sb.auth.signOut();
           loginFail("Ask your Admin — your account isn't set up yet.", false, false);
@@ -2941,6 +2980,7 @@
             new Promise(function(r){ setTimeout(r, 8000); })
           ]);
         }
+        window.__bootDone = true;
         return true;
       }
       async function syncNotifState(){
@@ -8998,6 +9038,7 @@
           devLastHtml = html;
           $("#devInner").innerHTML = html;
           devAnimateIn(devTab+"|"+devSub);
+          document.body.classList.remove("dev-boot");
           devBind(people);
           return;
         }
@@ -9076,6 +9117,7 @@
         devLastHtml = html;
         $("#devInner").innerHTML = html;
         devAnimateIn(devTab+"|");
+        document.body.classList.remove("dev-boot");
         devBind(people);
       }
 
@@ -9749,14 +9791,28 @@
       }
       /* Backstop: never trap the user behind the splash if the session
          check hangs (slow network). */
-      setTimeout(hideBootSplash, 15000);
+      setTimeout(hideBootSplash, 9000);
       if (sb){
-        sb.auth.getSession().then(function(res){
+        Promise.race([
+          sb.auth.getSession(),
+          new Promise(function(_, rej){ setTimeout(function(){ rej(new Error("session-timeout")); }, 8000); })
+        ]).then(function(res){
           var sess = res && res.data && res.data.session;
           if (sess && sess.user){
-            bootUser(sess.user).then(function(){ hideBootSplash(); }).catch(function(){ hideBootSplash(); });
-          } else hideBootSplash();
-        }).catch(function(){ hideBootSplash(); });
+            bootUser(sess.user).then(function(){ hideBootSplash(); window.__bootDone = true; })
+              .catch(function(){
+                hideBootSplash();
+                document.body.classList.remove("dev-boot");
+                var da = document.getElementById("devibaApp"); if (da) da.classList.remove("on");
+                window.__bootDone = true;
+              });
+          } else { hideBootSplash(); window.__bootDone = true; }
+        }).catch(function(){
+          hideBootSplash();
+          document.body.classList.remove("dev-boot");
+          var da = document.getElementById("devibaApp"); if (da) da.classList.remove("on");
+          window.__bootDone = true;
+        });
         sb.auth.onAuthStateChange(function(event){
           if (event === "SIGNED_OUT" && currentUser && currentUser.id){
             if (rtChannel){ try{ sb.removeChannel(rtChannel); }catch(e){} rtChannel = null; }
@@ -9774,7 +9830,7 @@
             showScreen("login");
           }
         });
-      } else hideBootSplash();
+      } else { hideBootSplash(); window.__bootDone = true; }
     })();
     </script>
     <script type="module">
