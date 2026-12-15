@@ -885,6 +885,51 @@
       .dev-modal-box{background:#fff;border-radius:1.5rem;padding:1.5rem;width:min(24rem,100%);}
       .dev-msg{padding:.8rem 1rem;border-radius:1rem;background:#F7F3EC;margin-top:.6rem;line-height:1.45;}
       .dev-msg.reply{background:#F3ECDD;margin-left:2rem;}
+      /* v37 announcement photo + full view */
+      .dev-ann-photo{display:block;width:100%;padding:0;margin-top:.8rem;border-radius:1rem;overflow:hidden;position:relative;}
+      .dev-ann-photo img{width:100%;max-height:16rem;object-fit:cover;display:block;}
+      .dev-ann-photo .tap-hint{position:absolute;right:.6rem;bottom:.6rem;background:rgba(35,32,27,.72);color:#fff;font-size:.78rem;font-weight:650;padding:.35rem .7rem;border-radius:999px;}
+      #devPhotoView{position:fixed;inset:0;z-index:59;background:rgba(12,10,8,.96);display:none;align-items:center;justify-content:center;padding:1rem;}
+      #devPhotoView.on{display:flex;}
+      #devPhotoView img{max-width:100%;max-height:92dvh;object-fit:contain;border-radius:.75rem;}
+      #devPhotoClose{position:absolute;top:calc(.9rem + env(safe-area-inset-top));right:.9rem;width:3.25rem;height:3.25rem;border-radius:50%;background:rgba(255,255,255,.14);color:#fff;font-size:1.4rem;display:flex;align-items:center;justify-content:center;}
+      /* v37 WhatsApp-style Help chat (Deviba light, Rohan dark) */
+      .wa-wrap{border-radius:1.25rem;overflow:hidden;}
+      .wa-head{display:flex;align-items:center;gap:.8rem;padding:.8rem 1rem;}
+      .wa-head .wa-ava{width:2.9rem;height:2.9rem;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:1.15rem;flex:none;}
+      .wa-head .wa-name{font-size:1.08rem;font-weight:650;line-height:1.2;}
+      .wa-head .wa-sub{font-size:.82rem;opacity:.75;}
+      .wa-chat{padding:1rem .8rem;max-height:26rem;overflow-y:auto;display:flex;flex-direction:column;gap:.35rem;}
+      .wa-day{align-self:center;font-size:.75rem;font-weight:600;padding:.35rem .8rem;border-radius:.6rem;margin:.6rem 0 .4rem;box-shadow:0 1px 2px rgba(0,0,0,.12);}
+      .wa-row{display:flex;}
+      .wa-row.me{justify-content:flex-end;}
+      .wa-bub{max-width:82%;padding:.55rem .7rem .4rem;border-radius:.7rem;box-shadow:0 1px 1px rgba(0,0,0,.13);line-height:1.42;font-size:1rem;word-break:break-word;white-space:pre-wrap;}
+      .wa-row.me .wa-bub{border-top-right-radius:0;}
+      .wa-row.them .wa-bub{border-top-left-radius:0;}
+      .wa-meta{display:flex;justify-content:flex-end;align-items:center;gap:.25rem;font-size:.72rem;margin-top:.2rem;opacity:.75;}
+      .wa-ticks{font-size:.78rem;letter-spacing:-.32em;padding-right:.32em;font-weight:700;}
+      .wa-ticks.seen{color:#53BDEB;opacity:1;}
+      .wa-inputbar{display:flex;align-items:center;gap:.55rem;padding:.6rem;}
+      .wa-input{flex:1;min-width:0;min-height:3.4rem;border-radius:999px;border:0;padding:.8rem 1.1rem;font:inherit;font-size:1.02rem;outline:none;}
+      .wa-send{width:3.4rem;height:3.4rem;border-radius:50%;background:#00A884;color:#fff;flex:none;display:flex;align-items:center;justify-content:center;}
+      .wa-send:active{transform:scale(.95);}
+      .wa-light{background:#ECE5DD;color:#111B21;}
+      .wa-light .wa-head{background:#008069;color:#fff;}
+      .wa-light .wa-ava{background:#DFE5E7;color:#54656F;}
+      .wa-light .wa-day{background:#fff;color:#54656F;}
+      .wa-light .wa-row.me .wa-bub{background:#D9FDD3;}
+      .wa-light .wa-row.them .wa-bub{background:#fff;}
+      .wa-light .wa-inputbar{background:#F0F2F5;}
+      .wa-light .wa-input{background:#fff;color:#111B21;}
+      .wa-dark{background:#0B141A;color:#E9EDEF;}
+      .wa-dark .wa-head{background:#202C33;color:#E9EDEF;}
+      .wa-dark .wa-ava{background:#6B7C85;color:#fff;}
+      .wa-dark .wa-day{background:#182229;color:#8696A0;}
+      .wa-dark .wa-row.me .wa-bub{background:#005C4B;}
+      .wa-dark .wa-row.them .wa-bub{background:#202C33;}
+      .wa-dark .wa-inputbar{background:#202C33;}
+      .wa-dark .wa-input{background:#2A3942;color:#E9EDEF;}
+      .wa-dark .wa-input::placeholder{color:#8696A0;}
       .dev-empty{color:#7A7264;line-height:1.5;}
       @media (min-width:600px){
         .dev-inner{max-width:58rem;}
@@ -1609,6 +1654,10 @@
             <button class="dev-btn danger" id="devModalYes">Delete</button>
             <button class="dev-btn light" id="devModalNo">Cancel</button>
           </div>
+        </div>
+        <div id="devPhotoView" role="dialog" aria-label="Announcement photo">
+          <img id="devPhotoImg" alt="Announcement photo" />
+          <button id="devPhotoClose" aria-label="Close photo">✕</button>
         </div>
         <input type="file" id="devPhotoInput" accept="image/*" style="display:none;" />
       </div>
@@ -8522,7 +8571,7 @@
       async function devLoadHelp(){
         if (!isDeviba()) return;
         try{
-          var res = await sb.from("help_messages").select("id,sender_id,recipient_id,body,reply_body,seen_at,replied_at,created_at").eq("sender_id", currentUser.id).order("created_at",{ascending:false}).limit(30);
+          var res = await sb.from("help_messages").select("id,sender_id,recipient_id,body,reply_body,seen_at,replied_at,created_at").or("sender_id.eq."+currentUser.id+",recipient_id.eq."+currentUser.id).order("created_at",{ascending:false}).limit(50);
           if (!res.error){ devHelpRows = res.data||[]; devHelpLoaded = true; return; }
         }catch(e){}
         try{ devHelpRows = JSON.parse(localStorage.getItem("devibaHelp:"+currentUser.id)||"[]"); }catch(e){ devHelpRows = []; }
@@ -8542,6 +8591,41 @@
         if (t.status==="rejected") return { txt:"Sent back", done:false };
         return { txt:"Pending", done:false };
       }
+      /* v37 WhatsApp-style chat helpers */
+      function waTime(ts){ return ts ? fmtTimeIST(ts) : ""; }
+      function waDayLabel(ts){
+        var d=new Date(ts); if(!d.getTime()) return "";
+        var today=todayIST();
+        var ds=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Kolkata",year:"numeric",month:"2-digit",day:"2-digit"}).format(d);
+        if(ds===today) return "Today";
+        var y=new Date(Date.now()-86400000);
+        var ys=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Kolkata",year:"numeric",month:"2-digit",day:"2-digit"}).format(y);
+        if(ds===ys) return "Yesterday";
+        return d.getDate()+" "+MONTHS_SHORT[d.getMonth()]+" "+d.getFullYear();
+      }
+      function waTicks(seen){
+        return '<span class="wa-ticks'+(seen?" seen":"")+'" aria-label="'+(seen?"Seen":"Sent")+'">'+(seen?"✓✓":"✓")+'</span>';
+      }
+      /* rows desc -> chronological bubbles. meId = viewer.
+         A row from the other side with reply_body expands to two bubbles. */
+      function waThreadHtml(rows, meId){
+        var asc=(rows||[]).slice().reverse();
+        var html="", lastDay="";
+        function bub(mine, body, ts, seen, showTicks){
+          var day=waDayLabel(ts);
+          if(day && day!==lastDay){ html+='<div class="wa-day">'+esc(day)+'</div>'; lastDay=day; }
+          html+='<div class="wa-row '+(mine?"me":"them")+'"><div class="wa-bub">'+esc(body)+
+            '<div class="wa-meta"><span>'+esc(waTime(ts))+'</span>'+(showTicks?waTicks(seen):"")+'</div></div></div>';
+        }
+        asc.forEach(function(m){
+          var mine = m.sender_id===meId;
+          bub(mine, m.body, m.created_at, !!(m.seen_at||m.reply_body), mine);
+          if(m.reply_body) bub(!mine, m.reply_body, m.replied_at||m.created_at, false, !mine);
+        });
+        if(!asc.length) html='<div class="wa-day">No messages yet</div>';
+        return html;
+      }
+      function waSendSvg(){ return '<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3.4 20.4l17.8-7.5c.8-.35.8-1.45 0-1.8L3.4 3.6c-.66-.29-1.39.2-1.39.91L2 9.12c0 .5.37.93.87.99L17 12 2.87 13.88c-.5.07-.87.5-.87 1l.01 4.61c0 .71.73 1.2 1.39.91z"/></svg>'; }
       function devRender(){
         var app = $("#devibaApp"); if (!app) return;
         if (!isDeviba()){ app.classList.remove("on"); return; }
@@ -8564,13 +8648,14 @@
           });
           html += '<button class="dev-btn bronze" id="devGiveTask">Give task'+(people.length===1?" to "+esc(people[0].name):"")+'</button></div>';
           var anns = announcementsVisible();
-          if (anns.length){
-            var a = anns[0];
+          anns.forEach(function(a){
+            var annImg = a.imagePath ? annPhotoUrlFor(a.imagePath) : null;
             html += '<div class="dev-card goldline"><p class="dev-title">ANNOUNCEMENT</p>'+
               '<p style="font-family:Georgia,serif;font-size:1.35rem;line-height:1.3;">'+esc(a.title)+'</p>'+
               (a.body?'<p class="dev-status" style="margin-top:.5rem;line-height:1.5;">'+esc(a.body)+'</p>':"")+
+              (a.imagePath?'<button class="dev-ann-photo" data-devannphoto="'+a.id+'" aria-label="View announcement photo">'+(annImg?'<img src="'+esc(annImg)+'" alt="Announcement photo" />':'')+'<span class="tap-hint">Tap to view photo</span></button>':"")+
               '<p class="dev-status" style="margin-top:.6rem;">'+esc(a.name)+' · '+esc(relTime(a.createdAt))+'</p></div>';
-          }
+          });
           html += devTaskFormHtml(people);
           html += '</div>';
         } else if (devTab==="tasks"){
@@ -8626,7 +8711,7 @@
               html += '<div class="dev-person"><div class="dev-avatar" style="width:3.2rem;height:3.2rem;font-size:1.2rem;">'+esc(p.name.charAt(0))+'</div><div style="flex:1;"><p class="dev-name" style="font-size:1.05rem;">'+esc(p.name)+'</p></div><button class="dev-chip" data-devremove="'+p.id+'">Remove</button></div>';
             });
             html += '<p class="dev-title" style="margin-top:1.2rem;">ADD TO YOUR LIST</p>';
-            var cands = allProfiles.filter(function(p){ return p.is_active && p.id!==currentUser.id && p.role!=="admin" && peopleIds.indexOf(p.id)===-1; });
+            var cands = allProfiles.filter(function(p){ return p.is_active && p.id!==currentUser.id && peopleIds.indexOf(p.id)===-1; }); /* v37: Admins (Rohan) included */
             if (!cands.length) html += '<p class="dev-empty">Everyone is already in your list.</p>';
             cands.forEach(function(p){
               html += '<div class="dev-person"><div class="dev-avatar" style="width:3.2rem;height:3.2rem;font-size:1.2rem;">'+esc(p.name.charAt(0))+'</div><div style="flex:1;"><p class="dev-name" style="font-size:1.05rem;">'+esc(p.name)+'</p><p class="dev-status">'+esc(p.teamName||p.roleLabel)+'</p></div><button class="dev-chip sel" data-devadd="'+p.id+'">Add</button></div>';
@@ -8634,17 +8719,13 @@
             html += '</div>';
           }
           if (devPanel==="help"){
-            html += '<div class="dev-card dev-wide"><p class="dev-title">MESSAGE TO ROHAN</p>'+
-              '<textarea class="dev-input" id="devHelpText" placeholder="Write your message for Rohan">'+esc(devHelpText)+'</textarea>'+
-              '<button class="dev-btn bronze" id="devHelpSend">Send to Rohan</button>';
-            if (devHelpRows.length){
-              html += '<p class="dev-title" style="margin-top:1.4rem;">YOUR PREVIOUS MESSAGES</p>';
-              devHelpRows.forEach(function(m){
-                html += '<div class="dev-msg">'+esc(m.body)+'<p class="dev-status" style="margin-top:.35rem;">'+esc(relTime(m.created_at))+(m.seen_at?" · Seen by Rohan":"")+'</p></div>';
-                if (m.reply_body) html += '<div class="dev-msg reply"><strong>Rohan:</strong> '+esc(m.reply_body)+'</div>';
-              });
-            }
-            html += '</div>';
+            html += '<div class="dev-card dev-wide" style="padding:0;overflow:hidden;"><p class="dev-title" style="padding:1.25rem 1.25rem 0;">HELP</p>'+
+              '<div class="wa-wrap wa-light" style="margin:.4rem .8rem 1rem;">'+
+              '<div class="wa-head"><div class="wa-ava">R</div><div><p class="wa-name">Rohan</p><p class="wa-sub">Admin · Ouroboros Art Hub</p></div></div>'+
+              '<div class="wa-chat" id="devWaChat">'+waThreadHtml(devHelpRows, currentUser.id)+'</div>'+
+              '<div class="wa-inputbar"><input class="wa-input" id="devHelpText" placeholder="Message" autocomplete="off" value="'+esc(devHelpText)+'" />'+
+              '<button class="wa-send" id="devHelpSend" aria-label="Send message">'+waSendSvg()+'</button></div>'+
+              '</div></div>';
           }
           html += '</div>';
         }
@@ -8675,6 +8756,21 @@
       function devBind(people){
         var give = $("#devGiveTask");
         if (give) give.addEventListener("click", function(){ devForm.open=true; devTab="tasks"; devRender(); var i=$("#devTaskTitle"); if(i)i.focus(); });
+        $$("[data-devannphoto]").forEach(function(b){ b.addEventListener("click",async function(){
+          var aid=b.getAttribute("data-devannphoto");
+          var a=null; announcements.forEach(function(x){ if(x.id===aid)a=x; });
+          if(!a||!a.imagePath) return;
+          var url=annPhotoUrlFor(a.imagePath);
+          if(!url){
+            try{
+              var sg=await sb.storage.from("announcements").createSignedUrl(a.imagePath,7*24*3600);
+              if(sg&&sg.data&&sg.data.signedUrl){ url=sg.data.signedUrl; annPhotoUrlCache[a.imagePath]=url; }
+            }catch(e){}
+          }
+          if(!url){ toast("Photo could not load — try again"); return; }
+          $("#devPhotoImg").src=url;
+          $("#devPhotoView").classList.add("on");
+        }); });
         var open = $("#devOpenForm");
         if (open) open.addEventListener("click", function(){ devForm.open=true; devRender(); var i=$("#devTaskTitle"); if(i)i.focus(); });
         var cancel = $("#devFormCancel");
@@ -8706,8 +8802,10 @@
         $$("[data-devleavereason]").forEach(function(inp){ inp.addEventListener("input",function(){ devLeaveReason[inp.getAttribute("data-devleavereason")]=inp.value; }); });
         $$("[data-devleaveapprove]").forEach(function(b){ b.addEventListener("click",function(){ devDecideLeave(b.getAttribute("data-devleaveapprove"),true); }); });
         $$("[data-devleavereject]").forEach(function(b){ b.addEventListener("click",function(){ devDecideLeave(b.getAttribute("data-devleavereject"),false); }); });
-        var ht=$("#devHelpText"); if(ht) ht.addEventListener("input",function(){ devHelpText=ht.value; });
+        var ht=$("#devHelpText"); if(ht){ ht.addEventListener("input",function(){ devHelpText=ht.value; });
+          ht.addEventListener("keydown",function(e){ if(e.key==="Enter"){ e.preventDefault(); devSendHelp(); } }); }
         var hs=$("#devHelpSend"); if(hs) hs.addEventListener("click", devSendHelp);
+        var wc=$("#devWaChat"); if(wc) wc.scrollTop=wc.scrollHeight;
       }
       async function devSendTask(){
         var title=(devForm.title||"").trim();
@@ -8767,7 +8865,7 @@
         var body=(devHelpText||"").trim();
         if(!body){ toast("Write your message first"); return; }
         var rohan=rohanProfile();
-        var btn=$("#devHelpSend"); if(btn){btn.disabled=true;btn.textContent="Sending…";}
+        var btn=$("#devHelpSend"); if(btn){btn.disabled=true;btn.style.opacity=".55";}
         var saved=false;
         try{
           var ins=await sb.from("help_messages").insert({sender_id:currentUser.id,recipient_id:rohan?rohan.id:null,body:body}).select("id").single();
@@ -8775,7 +8873,7 @@
         }catch(e){}
         if(rohan) await notifyUsers([rohan.id],"nudge","Help from Deviba: "+body,{});
         if(!saved){
-          devHelpRows.unshift({body:body,created_at:new Date().toISOString(),seen_at:null,reply_body:null});
+          devHelpRows.unshift({sender_id:currentUser.id,body:body,created_at:new Date().toISOString(),seen_at:null,reply_body:null});
           try{ localStorage.setItem("devibaHelp:"+currentUser.id,JSON.stringify(devHelpRows.slice(0,30))); }catch(e){}
         } else await devLoadHelp();
         devHelpText="";
@@ -8826,7 +8924,7 @@
         el.addEventListener("contextmenu",function(e){ e.preventDefault(); });
         el.addEventListener("click",function(e){ if(suppress){ e.preventDefault(); e.stopPropagation(); suppress=false; } },true);
       }
-      var helpAdminRows=[];
+      var helpAdminRows=[], helpAdminDraft="", helpAdminLastHtml=null, helpAdminDbOk=true;
       async function renderHelpAdmin(){
         var card=$("#helpAdminCard"); if(!card) return;
         var isAdm=currentUser&&currentUser.role==="admin";
@@ -8836,46 +8934,77 @@
         var ae2=document.activeElement;
         if (ae2 && card.contains(ae2) && ae2.tagName==="INPUT") return;
         try{
-          var res=await sb.from("help_messages").select("id,sender_id,body,reply_body,seen_at,created_at").order("created_at",{ascending:false}).limit(20);
+          var res=await sb.from("help_messages").select("id,sender_id,recipient_id,body,reply_body,seen_at,replied_at,created_at").order("created_at",{ascending:false}).limit(50);
           if(res.error) throw res.error;
           helpAdminRows=res.data||[];
+          helpAdminDbOk=true;
         }catch(e){
-          list.innerHTML='<p class="sub">Help messages will appear here after the database update is applied. Until then, Deviba\'s message comes to your Inbox as a notification.</p>';
+          helpAdminDbOk=false;
+          list.innerHTML='<p class="sub">Help chat will appear here after the database update is applied. Until then, Deviba\'s message comes to your Inbox as a notification.</p>';
+          helpAdminLastHtml=null;
           return;
         }
-        if(!helpAdminRows.length){ list.innerHTML='<p class="sub">No help messages yet.</p>'; return; }
-        list.innerHTML="";
-        helpAdminRows.forEach(function(m){
-          var sender=profilesById[m.sender_id];
-          var div=document.createElement("div");
-          div.style.cssText="padding:.8rem 0;border-top:1px solid var(--hair);";
-          div.innerHTML='<p style="font-weight:600;">'+esc(sender?sender.name:"Deviba")+' · '+esc(relTime(m.created_at))+'</p>'+
-            '<p class="sub" style="margin-top:.3rem;line-height:1.45;">'+esc(m.body)+'</p>'+
-            (m.reply_body?'<p class="sub" style="margin-top:.4rem;">Your reply: '+esc(m.reply_body)+'</p>'
-              :'<div style="display:flex;gap:.5rem;margin-top:.6rem;"><input class="adm-input" style="flex:1;" placeholder="Write your reply" data-helpreply="'+m.id+'"><button class="btn black adm-btn" data-helpreplysend="'+m.id+'">Reply</button></div>');
-          list.appendChild(div);
-          if(!m.seen_at){ sb.from("help_messages").update({seen_at:new Date().toISOString()}).eq("id",m.id).then(function(){},function(){}); }
-        });
-        $$("[data-helpreplysend]").forEach(function(b){
-          b.addEventListener("click",async function(){
-            var id=b.getAttribute("data-helpreplysend");
-            var inp=$('[data-helpreply="'+id+'"]');
-            var txt=inp?inp.value.trim():"";
-            if(!txt){ toast("Write your reply first"); return; }
-            try{
-              var upd=await sb.from("help_messages").update({reply_body:txt,reply_by:currentUser.id,replied_at:new Date().toISOString(),seen_at:new Date().toISOString()}).eq("id",id);
-              if(upd.error) throw upd.error;
-              var m=null; helpAdminRows.forEach(function(x){ if(x.id===id)m=x; });
-              if(m) await notifyUsers([m.sender_id],"nudge","Rohan replied to your help message",{});
-              await renderHelpAdmin();
-              toast("Reply sent");
-            }catch(e){ toast("Could not send the reply — try again"); }
+        /* Seen only when Rohan is actually on the You screen reading. */
+        if(currentScreen==="you"){
+          helpAdminRows.forEach(function(m){
+            if(m.sender_id!==currentUser.id && !m.seen_at){
+              m.seen_at=new Date().toISOString();
+              sb.from("help_messages").update({seen_at:m.seen_at}).eq("id",m.id).then(function(){},function(){});
+            }
           });
-        });
+        }
+        var senderName="Deviba";
+        helpAdminRows.forEach(function(m){ if(m.sender_id!==currentUser.id && profilesById[m.sender_id]) senderName=profilesById[m.sender_id].name; });
+        var html='<div class="wa-wrap wa-dark">'+
+          '<div class="wa-head"><div class="wa-ava">'+esc(senderName.charAt(0))+'</div><div><p class="wa-name">'+esc(senderName)+'</p><p class="wa-sub">Help chat</p></div></div>'+
+          '<div class="wa-chat" id="admWaChat">'+waThreadHtml(helpAdminRows, currentUser.id)+'</div>'+
+          '<div class="wa-inputbar"><input class="wa-input" id="admHelpText" placeholder="Message" autocomplete="off" value="'+esc(helpAdminDraft)+'" />'+
+          '<button class="wa-send" id="admHelpSend" aria-label="Send reply">'+waSendSvg()+'</button></div></div>';
+        if(html===helpAdminLastHtml) return;
+        helpAdminLastHtml=html;
+        list.innerHTML=html;
+        var chat=$("#admWaChat"); if(chat) chat.scrollTop=chat.scrollHeight;
+        var inp=$("#admHelpText");
+        if(inp){
+          inp.addEventListener("input",function(){ helpAdminDraft=inp.value; });
+          inp.addEventListener("keydown",function(e){ if(e.key==="Enter"){ e.preventDefault(); admSendHelpReply(); } });
+        }
+        var sb2=$("#admHelpSend"); if(sb2) sb2.addEventListener("click", admSendHelpReply);
+      }
+      async function admSendHelpReply(){
+        var txt=(helpAdminDraft||"").trim();
+        if(!txt){ toast("Write your reply first"); return; }
+        var btn=$("#admHelpSend"); if(btn){ btn.disabled=true; btn.style.opacity=".55"; }
+        try{
+          /* Attach to Deviba's latest unreplied message (rows are desc);
+             if none, start a row from Rohan to her. */
+          var target=null, deviba=null;
+          helpAdminRows.forEach(function(m){
+            if(m.sender_id!==currentUser.id){ if(!deviba) deviba=m.sender_id; if(!target && !m.reply_body) target=m; }
+          });
+          if(!deviba){ var dp=profilesByName["Deviba"]; deviba=dp?dp.id:null; }
+          if(target){
+            var upd=await sb.from("help_messages").update({reply_body:txt,reply_by:currentUser.id,replied_at:new Date().toISOString(),seen_at:new Date().toISOString()}).eq("id",target.id);
+            if(upd.error) throw upd.error;
+          } else {
+            var ins=await sb.from("help_messages").insert({sender_id:currentUser.id,recipient_id:deviba,body:txt});
+            if(ins.error) throw ins.error;
+          }
+          if(deviba) await notifyUsers([deviba],"nudge","Rohan replied to your help message",{});
+          helpAdminDraft="";
+          helpAdminLastHtml=null;
+          await renderHelpAdmin();
+          toast("Reply sent");
+        }catch(e){
+          toast(helpAdminDbOk?"Could not send the reply — try again":"Help chat needs the database update first");
+          if(btn){ btn.disabled=false; btn.style.opacity=""; }
+        }
       }
       $$("#devNav button").forEach(function(b){
         b.addEventListener("click",function(){ devTab=b.getAttribute("data-devtab"); devRender(); $("#devibaApp").scrollTop=0; });
       });
+      $("#devPhotoClose").addEventListener("click",function(){ $("#devPhotoView").classList.remove("on"); $("#devPhotoImg").src=""; });
+      $("#devPhotoView").addEventListener("click",function(e){ if(e.target===this){ this.classList.remove("on"); $("#devPhotoImg").src=""; } });
       $("#devModalNo").addEventListener("click",function(){ $("#devModal").classList.remove("on"); devConfirmFn=null; });
       $("#devModalYes").addEventListener("click",function(){
         $("#devModal").classList.remove("on");
@@ -8899,7 +9028,15 @@
           renderHelpAdmin();
         }catch(e){}
       };
-      setInterval(function(){ try{ if(isDeviba()) devRender(); else { var a=$("#devibaApp"); if(a)a.classList.remove("on"); } }catch(e){} }, 4000);
+      setInterval(async function(){ try{
+        if(isDeviba()){
+          if(devPanel==="help" && devTab==="you") await devLoadHelp();
+          devRender();
+        } else {
+          var a=$("#devibaApp"); if(a)a.classList.remove("on");
+          if(currentUser && currentUser.role==="admin" && currentScreen==="you") renderHelpAdmin();
+        }
+      }catch(e){} }, 4000);
 
       /* ---------------- change password (own account only) ----------------
          You > Change password. Supabase updateUser() acts on the signed-in
