@@ -3423,7 +3423,7 @@
       $("#searchToggle").addEventListener("click", function(){
         var w = $("#searchWrap");
         w.classList.toggle("open");
-        if (w.classList.contains("open")){ $("#searchInput").focus(); }
+        if (w.classList.contains("open")){ /* no autofocus: keyboard only on user tap */ }
         else { taskQuery = ""; $("#searchInput").value = ""; renderTasks(); }
       });
       $("#searchInput").addEventListener("input", function(e){
@@ -6036,7 +6036,7 @@
             lrChipSel = lrChipSel === r ? null : r;
             renderLrChips();
             syncLrConfirm();
-            if (lrChipSel === "Other") $("#lrReasonText").focus();
+            if (lrChipSel === "Other") { /* no autofocus: keyboard only on user tap */ }
           });
           wrap.appendChild(b);
         });
@@ -6787,7 +6787,7 @@
             rejectChipSel = rejectChipSel === r ? null : r;
             renderRejectChips();
             syncRejectConfirm();
-            if (rejectChipSel === "Other") $("#rejectReasonText").focus();
+            if (rejectChipSel === "Other") { /* no autofocus: keyboard only on user tap */ }
           });
           wrap.appendChild(b);
         });
@@ -7022,13 +7022,13 @@
         $("#checkAddInput").value = "";
         showPickerWrap(checkAddWrap);
         pushSheet("checkadd");
-        setTimeout(function(){ $("#checkAddInput").focus(); }, 350);
+        /* no autofocus: keyboard only on user tap */
       }
       function closeCheckAdd(){ hidePickerWrap(checkAddWrap); }
       attachSheetDrag(checkAddWrap, function(){ requestCloseSheet("checkadd", closeCheckAdd); });
       async function submitCheckAdd(){
         var text = $("#checkAddInput").value.trim();
-        if (!text){ toast("Type the item first"); $("#checkAddInput").focus(); return; }
+        if (!text){ toast("Type the item first"); /* no autofocus: keyboard only on user tap */ return; }
         var t = taskById(currentDetailId);
         if (!t || !canEditChecklist(t)) return;
         try{
@@ -7867,7 +7867,7 @@
         qaChecklist.push(v);
         $("#qaCheckInput").value = "";
         renderQAChecklist();
-        $("#qaCheckInput").focus();
+        /* no autofocus: keyboard only on user tap */
       }
       $("#qaCheckAdd").addEventListener("click", addQACheckItem);
       $("#qaCheckInput").addEventListener("keydown", function(e){
@@ -7878,7 +7878,7 @@
         var title = $("#qaInput").value.trim();
         if (!title){
           toast("Type what needs doing first");
-          $("#qaInput").focus();
+          /* no autofocus: keyboard only on user tap */
           return;
         }
         if (!qa.assignees.length){
@@ -8755,7 +8755,7 @@
       }
       function devBind(people){
         var give = $("#devGiveTask");
-        if (give) give.addEventListener("click", function(){ devForm.open=true; devTab="tasks"; devRender(); var i=$("#devTaskTitle"); if(i)i.focus(); });
+        if (give) give.addEventListener("click", function(){ devForm.open=true; devTab="tasks"; devRender(); /* no autofocus */ });
         $$("[data-devannphoto]").forEach(function(b){ b.addEventListener("click",async function(){
           var aid=b.getAttribute("data-devannphoto");
           var a=null; announcements.forEach(function(x){ if(x.id===aid)a=x; });
@@ -8772,7 +8772,7 @@
           $("#devPhotoView").classList.add("on");
         }); });
         var open = $("#devOpenForm");
-        if (open) open.addEventListener("click", function(){ devForm.open=true; devRender(); var i=$("#devTaskTitle"); if(i)i.focus(); });
+        if (open) open.addEventListener("click", function(){ devForm.open=true; devRender(); /* no autofocus */ });
         var cancel = $("#devFormCancel");
         if (cancel) cancel.addEventListener("click", function(){ devForm={title:"",desc:"",assigneeId:null,photoBlob:null,photoUrl:null,open:false}; devRender(); });
         $$("[data-devassignee]").forEach(function(b){ b.addEventListener("click", function(){ devForm.assigneeId=b.getAttribute("data-devassignee"); devRender(); }); });
