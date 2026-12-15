@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
     <meta name="color-scheme" content="dark" />
     <link rel="manifest" href="manifest.webmanifest" />
     <meta name="theme-color" content="#1C1C1E" />
@@ -983,6 +983,78 @@
         .dev-grid .dev-wide{grid-column:1/-1;}
         .dev-nav{width:min(44rem,calc(100% - 3rem));gap:1.5rem;}
       }
+
+      /* ===== v44 Deviba native-app polish ===== */
+      #devibaApp{overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-width:none;
+        -webkit-tap-highlight-color:transparent;touch-action:manipulation;
+        -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;
+        scroll-behavior:smooth;}
+      #devibaApp::-webkit-scrollbar{display:none;}
+      #devibaApp input,#devibaApp textarea,#devibaApp .wa-bub{-webkit-user-select:text;user-select:text;}
+      #devibaApp button{transition:transform .14s var(--ease),background-color .18s ease,color .18s ease,box-shadow .18s ease,opacity .18s ease;}
+      #devibaApp button:active{transform:scale(.965);}
+      .dev-rowbtn{border-radius:.9rem;padding-left:.55rem;padding-right:.55rem;margin-left:-.55rem;margin-right:-.55rem;width:calc(100% + 1.1rem);}
+      .dev-rowbtn:active{background:#F3ECDD;transform:scale(.99);}
+      .dev-chip:active{transform:scale(.94);}
+      .dev-card{transition:box-shadow .2s ease;}
+      .dev-ann-photo:active{transform:scale(.99);}
+      .dev-ann-photo img,.dev-photo{animation:devImgIn .45s ease both;}
+      @keyframes devImgIn{from{opacity:0;}to{opacity:1;}}
+      /* screen transitions: slide like native push/pop, fade on tab switch */
+      .dev-inner.dev-enter-r{animation:devInR .32s var(--ease) both;}
+      .dev-inner.dev-enter-l{animation:devInL .32s var(--ease) both;}
+      .dev-inner.dev-enter-f{animation:devInF .26s ease both;}
+      @keyframes devInR{from{opacity:0;transform:translateX(2.2rem);}to{opacity:1;transform:none;}}
+      @keyframes devInL{from{opacity:0;transform:translateX(-2.2rem);}to{opacity:1;transform:none;}}
+      @keyframes devInF{from{opacity:0;transform:translateY(.45rem);}to{opacity:1;transform:none;}}
+      .dev-inner.dev-enter-r .dev-card,.dev-inner.dev-enter-l .dev-card,.dev-inner.dev-enter-f .dev-card{
+        animation:devCardIn .4s var(--ease) backwards;}
+      .dev-inner .dev-grid>.dev-card:nth-child(2){animation-delay:45ms;}
+      .dev-inner .dev-grid>.dev-card:nth-child(3){animation-delay:90ms;}
+      .dev-inner .dev-grid>.dev-card:nth-child(4){animation-delay:135ms;}
+      .dev-inner .dev-grid>.dev-card:nth-child(5){animation-delay:180ms;}
+      @keyframes devCardIn{from{opacity:0;transform:translateY(.8rem);}to{opacity:1;transform:none;}}
+      /* bottom nav: native tab bar with icons */
+      .dev-nav{padding:.45rem .45rem calc(.45rem);}
+      .dev-nav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.18rem;
+        min-height:3.7rem;border-radius:1.3rem;position:relative;}
+      .dev-nav button svg{transition:transform .22s var(--spring);}
+      .dev-nav button.on{box-shadow:0 .45rem 1.1rem rgba(35,32,27,.22);}
+      .dev-nav button.on svg{transform:translateY(-1px) scale(1.08);}
+      .dev-nav button:active{transform:scale(.94);}
+      /* modal as native bottom sheet */
+      .dev-modal{align-items:flex-end;padding:0;background:rgba(35,32,27,.45);backdrop-filter:blur(3px);}
+      .dev-modal.on{animation:devFadeIn .24s ease both;}
+      .dev-modal-box{width:min(30rem,100%);border-radius:1.7rem 1.7rem 0 0;
+        padding:1.1rem 1.4rem calc(1.4rem + env(safe-area-inset-bottom));
+        box-shadow:0 -1rem 3rem rgba(35,32,27,.22);}
+      .dev-modal-box::before{content:"";display:block;width:2.6rem;height:.32rem;border-radius:999px;
+        background:#E0D3B8;margin:0 auto 1.1rem;}
+      .dev-modal.on .dev-modal-box{animation:devSheetUp .34s var(--spring) both;}
+      @keyframes devSheetUp{from{transform:translateY(105%);}to{transform:none;}}
+      @keyframes devFadeIn{from{opacity:0;}to{opacity:1;}}
+      @media (min-width:600px){
+        .dev-modal{align-items:center;padding:1.25rem;}
+        .dev-modal-box{border-radius:1.7rem;padding-bottom:1.4rem;}
+      }
+      /* photo viewer fade/zoom */
+      #devPhotoView.on{animation:devFadeIn .22s ease both;}
+      #devPhotoView.on img{animation:devZoomIn .3s var(--ease) both;}
+      @keyframes devZoomIn{from{opacity:0;transform:scale(.94);}to{opacity:1;transform:none;}}
+      /* sticky sub-page header + chat */
+      .dev-backbar{position:sticky;top:0;z-index:3;padding:.4rem 0 .7rem;
+        background:linear-gradient(#F7F3EC 78%,rgba(247,243,236,0));}
+      .wa-chat{overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scroll-behavior:smooth;}
+      .wa-bub{animation:devBubIn .24s var(--ease) backwards;}
+      @keyframes devBubIn{from{opacity:0;transform:translateY(.4rem) scale(.98);}to{opacity:1;transform:none;}}
+      .dev-subscroll{overscroll-behavior:contain;scrollbar-width:none;}
+      .dev-subscroll::-webkit-scrollbar{display:none;}
+      #devibaApp :focus-visible{outline:2px solid #B07D2B;outline-offset:2px;}
+      .dev-input,.wa-input{font-size:1.05rem;}
+      @media (prefers-reduced-motion: reduce){
+        #devibaApp *,#devibaApp *::before{animation-duration:.01ms !important;transition-duration:.01ms !important;}
+        #devibaApp{scroll-behavior:auto;}
+      }
 </style>
   </head>
   <body class="dark">
@@ -1704,9 +1776,9 @@
       <div id="devibaApp" aria-label="Deviba app">
         <div class="dev-inner" id="devInner"></div>
         <nav class="dev-nav" id="devNav" aria-label="Main">
-          <button data-devtab="home" class="on">Home</button>
-          <button data-devtab="tasks">Tasks</button>
-          <button data-devtab="you">You</button>
+          <button data-devtab="home" class="on"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.5L12 4l8 7.5"/><path d="M6 10v9.5h12V10"/></svg><span>Home</span></button>
+          <button data-devtab="tasks"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 6.5h11M8.5 12h11M8.5 17.5h11"/><path d="M3.8 6.5l1 1 1.7-1.9M3.8 12l1 1 1.7-1.9M3.8 17.5l1 1 1.7-1.9"/></svg><span>Tasks</span></button>
+          <button data-devtab="you"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.6"/><path d="M5 20c.8-3.6 3.6-5.4 7-5.4s6.2 1.8 7 5.4"/></svg><span>You</span></button>
         </nav>
         <div class="dev-modal" id="devModal">
           <div class="dev-modal-box">
@@ -2501,7 +2573,11 @@
       function cachedAcctType(uid){
         try{ return localStorage.getItem("ouroAcctType:" + uid); }catch(e){ return null; }
       }
+      function setThemeColor(c){
+        try{ var m=document.querySelector('meta[name="theme-color"]'); if(m) m.setAttribute("content",c); }catch(e){}
+      }
       function showDevibaShell(){
+        setThemeColor("#F7F3EC");
         document.body.classList.add("dev-boot");
         var app = $("#devibaApp");
         if (app){
@@ -2513,6 +2589,7 @@
         }
       }
       function hideDevibaShell(){
+        if (!isDeviba()) setThemeColor("#1C1C1E");
         document.body.classList.remove("dev-boot");
         var app = $("#devibaApp");
         if (app && !isDeviba()) app.classList.remove("on");
@@ -8778,7 +8855,7 @@
         devRender();
         devRestoreScroll();
       }
-      var devLeaveReason = {}; var devLastHtml = "";
+      var devLeaveReason = {}; var devLastHtml = ""; var devLastNavKey = "";
       function isDeviba(){
         if (!currentUser || !currentUser.id) return false;
         if (String(currentUser.phone||"").replace(/\D/g,"").slice(-10) === "9898164336") return true;
@@ -8887,9 +8964,25 @@
         return html;
       }
       function waSendSvg(){ return '<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3.4 20.4l17.8-7.5c.8-.35.8-1.45 0-1.8L3.4 3.6c-.66-.29-1.39.2-1.39.91L2 9.12c0 .5.37.93.87.99L17 12 2.87 13.88c-.5.07-.87.5-.87 1l.01 4.61c0 .71.73 1.2 1.39.91z"/></svg>'; }
+      function devAnimateIn(key){
+        var inner = $("#devInner"); if (!inner) return;
+        var prev = devLastNavKey; devLastNavKey = key;
+        if (!prev || prev === key) return;
+        var order = { home:0, tasks:1, you:2 };
+        var p = prev.split("|"), n = key.split("|");
+        var cls = "dev-enter-f";
+        if (n[1] && !p[1]) cls = "dev-enter-r";            /* push sub-page */
+        else if (!n[1] && p[1]) cls = "dev-enter-l";       /* pop back */
+        else if (n[0] !== p[0]) cls = (order[n[0]] > order[p[0]]) ? "dev-enter-r" : "dev-enter-l";
+        inner.classList.remove("dev-enter-r","dev-enter-l","dev-enter-f");
+        void inner.offsetWidth;
+        inner.classList.add(cls);
+        setTimeout(function(){ inner.classList.remove(cls); }, 460);
+      }
       function devRender(){
         var app = $("#devibaApp"); if (!app) return;
-        if (!isDeviba()){ app.classList.remove("on"); return; }
+        if (!isDeviba()){ app.classList.remove("on"); setThemeColor("#1C1C1E"); return; }
+        setThemeColor("#F7F3EC");
         app.classList.add("on");
         var ae = document.activeElement;
         if (ae && app.contains(ae) && /INPUT|TEXTAREA/.test(ae.tagName) && ae.type!=="file") return;
@@ -8904,6 +8997,7 @@
           if (html === devLastHtml) return;
           devLastHtml = html;
           $("#devInner").innerHTML = html;
+          devAnimateIn(devTab+"|"+devSub);
           devBind(people);
           return;
         }
@@ -8981,6 +9075,7 @@
         if (html === devLastHtml) return;
         devLastHtml = html;
         $("#devInner").innerHTML = html;
+        devAnimateIn(devTab+"|");
         devBind(people);
       }
 
@@ -9382,6 +9477,24 @@
       $("#devPhotoClose").addEventListener("click",devClosePhoto);
       $("#devPhotoView").addEventListener("click",function(e){ if(e.target===this) devClosePhoto(); });
       $("#devModalNo").addEventListener("click",function(){ if (!devGoBack()) devCloseOverlays(); });
+      /* v44: bottom-sheet feel — tap backdrop or swipe sheet down to dismiss */
+      $("#devModal").addEventListener("click",function(e){ if(e.target===this && !devGoBack()) devCloseOverlays(); });
+      (function(){
+        var box=$(".dev-modal-box"), startY=null, dy=0;
+        if(!box) return;
+        box.addEventListener("touchstart",function(e){ startY=e.touches[0].clientY; dy=0; box.style.transition="none"; },{passive:true});
+        box.addEventListener("touchmove",function(e){
+          if(startY==null) return;
+          dy=Math.max(0,e.touches[0].clientY-startY);
+          box.style.transform="translateY("+dy+"px)";
+        },{passive:true});
+        box.addEventListener("touchend",function(){
+          box.style.transition="transform .26s cubic-bezier(0.23,1,0.32,1)";
+          box.style.transform="";
+          if(dy>90 && !devGoBack()) devCloseOverlays();
+          startY=null; dy=0;
+        });
+      })();
       $("#devModalYes").addEventListener("click",function(){
         var fn=devConfirmFn;
         if (devTopIsDev()){
