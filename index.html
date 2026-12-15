@@ -2733,12 +2733,12 @@
           if (!("Notification" in window) || !("serviceWorker" in navigator) || !("PushManager" in window)) return;
           if (Notification.permission !== "default") return;
           if (localStorage.getItem("ttPushAsked")) return;
-          setTimeout(function(){ showPickerWrap($("#pushAskWrap")); }, 900);
+          setTimeout(function(){ showPickerWrap($("#pushAskWrap")); pushSheet("pushask"); }, 900);
         }catch(e){}
       }
       $("#pushAskEnable").addEventListener("click", async function(){
         try{ localStorage.setItem("ttPushAsked", "1"); }catch(e){}
-        hidePickerWrap($("#pushAskWrap"));
+        requestCloseSheet("pushask", function(){ hidePickerWrap($("#pushAskWrap")); });
         if (!window.TeamTaskPush){ toast("Notifications aren't ready yet"); return; }
         if (!currentUser || !currentUser.id){ toast("Sign in first"); return; }
         var el = $("#notifState"); if (el) el.textContent = "Enabling…";
@@ -2752,11 +2752,11 @@
       });
       $("#pushAskLater").addEventListener("click", function(){
         try{ localStorage.setItem("ttPushAsked", "1"); }catch(e){}
-        hidePickerWrap($("#pushAskWrap"));
+        requestCloseSheet("pushask", function(){ hidePickerWrap($("#pushAskWrap")); });
       });
       $("#pushAskBackdrop").addEventListener("click", function(){
         try{ localStorage.setItem("ttPushAsked", "1"); }catch(e){}
-        hidePickerWrap($("#pushAskWrap"));
+        requestCloseSheet("pushask", function(){ hidePickerWrap($("#pushAskWrap")); });
       });
       /* Notifications toggle (You tab) — user gesture only, never on load.
          Tap when Off to enable, tap when On to disable (one subscription
@@ -3112,7 +3112,7 @@
       try{ history.replaceState({ tt:"login" }, ""); }catch(e){}
       function pushHistory(entry){
         navStack.push(entry);
-        try{ history.pushState({ tt: entry.type === "sheet" ? entry.id : entry.name }, ""); }catch(e){}
+        try{ history.pushState({ tt: entry.type === "sheet" ? entry.id : entry.type === "dev" ? "dev-" + entry.tab + (entry.panel ? "-" + entry.panel : "") : entry.name }, ""); }catch(e){}
       }
       function navTo(name, dir){
         /* Team roster is Manager/Admin only — members never land
@@ -3162,11 +3162,18 @@
         else if (id === "leavecal") closeLeaveCal();
         else if (id === "leavereject") closeLeaveReject();
         else if (id === "attfix") closeAttFix();
+        else if (id === "checkinreq") closeCheckinReq();
+        else if (id === "checkoutreq") closeCheckoutReq();
+        else if (id === "changepassword") closeChangePassword();
+        else if (id === "photoviewer") closePhotoViewer();
+        else if (id === "pushask") hidePickerWrap($("#pushAskWrap"));
       }
       window.addEventListener("popstate", function(){
         if (navStack.length <= 1) return; /* root Today: let the host exit */
         var popped = navStack.pop();
-        if (popped.type === "sheet"){
+        if (popped.type === "dev"){
+          devRestoreFromHistory();
+        } else if (popped.type === "sheet"){
           closeSheetEntry(popped.id);
         } else {
           var top = navStack[navStack.length - 1];
@@ -3235,6 +3242,7 @@
         $("#loginPass").value = "";
         navStack = [{ type:"screen", name:"login" }];
         try{ history.replaceState({ tt:"login" }, ""); }catch(e){}
+        if (typeof devPanel !== "undefined"){ devPanel=""; devTab="home"; devOverlay=""; }
         navDirection = "fade";
         showScreen("login");
       }
@@ -3897,6 +3905,7 @@
         pvImg.alt = label + " photo";
         $("#pvLabel").textContent = label;
         pv.scale = 1; pv.tx = 0; pv.ty = 0;
+        if (!pvWrap.classList.contains("open")) pushSheet("photoviewer");
         pvWrap.classList.add("open");
         /* the entrance spring grows out of the point the user
            tapped (photo, thumbnail), not the screen centre */
@@ -3926,11 +3935,11 @@
       window.addEventListener("resize", function(){
         if (pvWrap.classList.contains("open")){ pvMeasure(); pvClampPan(); pvApply(false); }
       });
-      $("#pvClose").addEventListener("click", closePhotoViewer);
+      $("#pvClose").addEventListener("click", function(){ requestCloseSheet("photoviewer", closePhotoViewer); });
       $("#pvZoomIn").addEventListener("click", function(){ pvZoomTo(pv.scale * 1.6, 0, 0, true); });
       $("#pvZoomOut").addEventListener("click", function(){ pvZoomTo(pv.scale / 1.6, 0, 0, true); });
       document.addEventListener("keydown", function(e){
-        if (e.key === "Escape" && pvWrap.classList.contains("open")) closePhotoViewer();
+        if (e.key === "Escape" && pvWrap.classList.contains("open")) requestCloseSheet("photoviewer", closePhotoViewer);
       });
       (function(){
         var pts = new Map();
@@ -8539,6 +8548,68 @@
       var devHelpRows = [], devHelpLoaded = false;
       var devForm = { title:"", desc:"", assigneeId:null, photoBlob:null, photoUrl:null, open:false };
       var devHelpText = "", devPanel = "";
+      /* v41 back-button history for Deviba view: every tab, sub-page,
+         task form and overlay pushes one history entry, so the phone
+         back button returns to the previous place (same scroll)
+         instead of leaving the app. Root Home has no entry, so back
+         there still exits as usual. */
+      var devOverlay = "";
+      var devScroll = { home:0, tasks:0, you:0 };
+      var devSubScroll = 0, devWaScroll = null;
+      function devSaveScroll(){
+        var app = $("#devibaApp"); if (!app) return;
+        if (devPanel === "help"){
+          var wc = $("#devWaChat"); if (wc) devWaScroll = wc.scrollTop;
+        } else if (devPanel){
+          var ss = $(".dev-subscroll", app); if (ss) devSubScroll = ss.scrollTop;
+        } else {
+          devScroll[devTab] = app.scrollTop;
+        }
+      }
+      function devRestoreScroll(){
+        var app = $("#devibaApp"); if (!app) return;
+        if (devPanel === "help"){
+          var wc = $("#devWaChat");
+          if (wc) wc.scrollTop = (devWaScroll == null ? wc.scrollHeight : devWaScroll);
+        } else if (devPanel){
+          var ss = $(".dev-subscroll", app); if (ss) ss.scrollTop = devSubScroll || 0;
+        } else {
+          app.scrollTop = devScroll[devTab] || 0;
+        }
+      }
+      function devPushHistory(){
+        pushHistory({ type:"dev", tab:devTab, panel:devPanel, form:!!devForm.open, overlay:devOverlay });
+      }
+      function devTopIsDev(){
+        var t = navStack[navStack.length - 1];
+        return !!(t && t.type === "dev");
+      }
+      function devGoBack(){
+        if (devTopIsDev()){ try{ history.back(); return true; }catch(e){} }
+        return false;
+      }
+      function devCloseOverlays(){
+        devOverlay = "";
+        var pv = $("#devPhotoView"); if (pv){ pv.classList.remove("on"); var im = $("#devPhotoImg"); if (im) im.src = ""; }
+        var md = $("#devModal"); if (md) md.classList.remove("on");
+        devConfirmFn = null;
+      }
+      function devRestoreFromHistory(){
+        devSaveScroll();
+        if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+        devCloseOverlays();
+        var top = navStack[navStack.length - 1];
+        if (top && top.type === "dev"){
+          devTab = top.tab; devPanel = top.panel || "";
+          devForm.open = !!top.form;
+          devOverlay = top.overlay || "";
+        } else {
+          devTab = "home"; devPanel = ""; devForm.open = false;
+        }
+        devLastHtml = "";
+        devRender();
+        devRestoreScroll();
+      }
       var devLeaveReason = {}; var devLastHtml = "";
       function isDeviba(){
         if (!currentUser || !currentUser.id) return false;
@@ -8803,7 +8874,7 @@
       }
       function devBind(people){
         var give = $("#devGiveTask");
-        if (give) give.addEventListener("click", function(){ devForm.open=true; devTab="tasks"; devRender(); /* no autofocus */ });
+        if (give) give.addEventListener("click", function(){ devSaveScroll(); devForm.open=true; devTab="tasks"; devPushHistory(); devRender(); $("#devibaApp").scrollTop=0; /* no autofocus */ });
         $$("[data-devannphoto]").forEach(function(b){ b.addEventListener("click",async function(){
           var aid=b.getAttribute("data-devannphoto");
           var a=null; announcements.forEach(function(x){ if(x.id===aid)a=x; });
@@ -8817,12 +8888,13 @@
           }
           if(!url){ toast("Photo could not load — try again"); return; }
           $("#devPhotoImg").src=url;
+          devOverlay="photo"; devPushHistory();
           $("#devPhotoView").classList.add("on");
         }); });
         var open = $("#devOpenForm");
-        if (open) open.addEventListener("click", function(){ devForm.open=true; devRender(); /* no autofocus */ });
+        if (open) open.addEventListener("click", function(){ devSaveScroll(); devForm.open=true; devPushHistory(); devRender(); /* no autofocus */ });
         var cancel = $("#devFormCancel");
-        if (cancel) cancel.addEventListener("click", function(){ devForm={title:"",desc:"",assigneeId:null,photoBlob:null,photoUrl:null,open:false}; devRender(); });
+        if (cancel) cancel.addEventListener("click", function(){ devForm={title:"",desc:"",assigneeId:null,photoBlob:null,photoUrl:null,open:false}; if (!devGoBack()) devRender(); });
         $$("[data-devassignee]").forEach(function(b){ b.addEventListener("click", function(){ devForm.assigneeId=b.getAttribute("data-devassignee"); devRender(); }); });
         var ti=$("#devTaskTitle"); if(ti) ti.addEventListener("input",function(){ devForm.title=ti.value; });
         var di=$("#devTaskDesc"); if(di) di.addEventListener("input",function(){ devForm.desc=di.value; });
@@ -8833,10 +8905,10 @@
         $$("[data-devtask]").forEach(function(el){ devLongPress(el, el.getAttribute("data-devtask")); });
         var att=$("#devAttBtn"); if(att) att.addEventListener("click",function(){ var b=$("#checkoutBtn"); if(b)b.click(); setTimeout(function(){ loadAll(); },1600); });
         var nb=$("#devNotifBtn"); if(nb) nb.addEventListener("click",function(){ var b=$("#enableNotifBtn"); if(b)b.click(); setTimeout(devRender,1200); });
-        var mb=$("#devMembersBtn"); if(mb) mb.addEventListener("click",function(){ devPanel="members"; devRender(); $("#devibaApp").scrollTop=0; });
-        var hb=$("#devHelpBtn"); if(hb) hb.addEventListener("click",async function(){ devPanel="help"; await devLoadHelp(); devRender(); });
-        var pw=$("#devPwBtn"); if(pw) pw.addEventListener("click",function(){ devPanel="password"; devRender(); $("#devibaApp").scrollTop=0; });
-        var bk=$("#devBackBtn"); if(bk) bk.addEventListener("click",function(){ devPanel=""; devRender(); $("#devibaApp").scrollTop=0; });
+        var mb=$("#devMembersBtn"); if(mb) mb.addEventListener("click",function(){ devSaveScroll(); devPanel="members"; devSubScroll=0; devPushHistory(); devRender(); $("#devibaApp").scrollTop=0; });
+        var hb=$("#devHelpBtn"); if(hb) hb.addEventListener("click",async function(){ devSaveScroll(); devPanel="help"; devWaScroll=null; devPushHistory(); await devLoadHelp(); devRender(); });
+        var pw=$("#devPwBtn"); if(pw) pw.addEventListener("click",function(){ devSaveScroll(); devPanel="password"; devSubScroll=0; devPushHistory(); devRender(); $("#devibaApp").scrollTop=0; });
+        var bk=$("#devBackBtn"); if(bk) bk.addEventListener("click",function(){ if (!devGoBack()){ devPanel=""; devRender(); devRestoreScroll(); } });
         var pws=$("#devPwSubmit"); if(pws) pws.addEventListener("click", devChangePassword);
         var lo=$("#devLogoutBtn"); if(lo) lo.addEventListener("click",function(){
           devConfirm("Log out?","You can sign in again with your number and password.","Log out",function(){ signOut(); });
@@ -8874,7 +8946,7 @@
           if(check.error) throw new Error("wrong-current");
           var upd=await sb.auth.updateUser({password:nw});
           if(upd.error) throw upd.error;
-          devPanel=""; devRender();
+          if (!devGoBack()){ devPanel=""; devRender(); }
           toast("Password changed");
         }catch(e){
           toast(e&&e.message==="wrong-current"?"Current password is wrong":"Could not change the password — try again");
@@ -8902,6 +8974,8 @@
           await notifyUsers([assignee.id],"assigned",'Deviba assigned you "'+title+'"',{task_id:taskId});
           devForm={title:"",desc:"",assigneeId:null,photoBlob:null,photoUrl:null,open:false};
           devTab="tasks";
+          var _top=navStack[navStack.length-1];
+          if (_top && _top.type==="dev"){ _top.tab="tasks"; _top.panel=""; _top.form=false; }
           await loadAll();
           toast("Task given to "+assignee.name);
         }catch(e){ toast("Could not give the task — try again"); if(btn){btn.disabled=false;btn.textContent="Give task";} }
@@ -8960,6 +9034,7 @@
         $("#devModalBody").textContent=body;
         $("#devModalYes").textContent=yesLabel;
         devConfirmFn=fn;
+        devOverlay="modal"; devPushHistory();
         $("#devModal").classList.add("on");
       }
       function devLongPress(el,taskId){
@@ -9075,14 +9150,26 @@
         }
       }
       $$("#devNav button").forEach(function(b){
-        b.addEventListener("click",function(){ devTab=b.getAttribute("data-devtab"); devPanel=""; devRender(); $("#devibaApp").scrollTop=0; });
+        b.addEventListener("click",function(){
+          var target=b.getAttribute("data-devtab");
+          if (target===devTab && !devPanel){ $("#devibaApp").scrollTop=0; devScroll[devTab]=0; return; }
+          devSaveScroll();
+          devTab=target; devPanel="";
+          devPushHistory();
+          devRender(); $("#devibaApp").scrollTop=0;
+        });
       });
-      $("#devPhotoClose").addEventListener("click",function(){ $("#devPhotoView").classList.remove("on"); $("#devPhotoImg").src=""; });
-      $("#devPhotoView").addEventListener("click",function(e){ if(e.target===this){ this.classList.remove("on"); $("#devPhotoImg").src=""; } });
-      $("#devModalNo").addEventListener("click",function(){ $("#devModal").classList.remove("on"); devConfirmFn=null; });
+      function devClosePhoto(){ if (!devGoBack()) devCloseOverlays(); }
+      $("#devPhotoClose").addEventListener("click",devClosePhoto);
+      $("#devPhotoView").addEventListener("click",function(e){ if(e.target===this) devClosePhoto(); });
+      $("#devModalNo").addEventListener("click",function(){ if (!devGoBack()) devCloseOverlays(); });
       $("#devModalYes").addEventListener("click",function(){
-        $("#devModal").classList.remove("on");
-        var fn=devConfirmFn; devConfirmFn=null;
+        var fn=devConfirmFn;
+        if (devTopIsDev()){
+          pendingAfterPop=function(){ if(fn) fn(); };
+          try{ history.back(); return; }catch(e){ pendingAfterPop=null; }
+        }
+        devCloseOverlays();
         if(fn) fn();
       });
       $("#devPhotoInput").addEventListener("change",function(){
