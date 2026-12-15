@@ -1138,6 +1138,39 @@
           </button>
         </div>
 
+        
+        <div class="card" style="margin-top:0.75rem; padding:1rem;">
+          <p style="font-weight:600;">Check-in reminder</p>
+          <p class="sub" style="margin-top:0.25rem;">Optional. Set your shift time and we will remind you to check in. No reminder if you have already checked in or are on approved leave.</p>
+          <div style="display:flex; gap:0.5rem; align-items:center; margin-top:0.75rem;">
+            <input type="time" id="ciReminderTime" style="flex:1; padding:0.6rem; border-radius:0.6rem; border:1px solid var(--line,#ddd); background:transparent; color:inherit;">
+            <button class="btn black" id="ciReminderSave" style="width:auto; padding:0.6rem 1rem;">Save</button>
+            <button class="btn grey" id="ciReminderOff" style="width:auto; padding:0.6rem 1rem;">Off</button>
+          </div>
+          <p class="sub" id="ciReminderState" style="margin-top:0.5rem;"></p>
+        </div>
+
+        <div class="card" id="adminToolsCard" style="margin-top:0.75rem; padding:1rem; display:none;">
+          <p style="font-weight:600;">Admin tools</p>
+          <p class="sub" style="margin-top:0.25rem;">Attendance correction, member on/off, report, backup and activity.</p>
+          <label class="sub" style="display:block; margin-top:0.75rem;">Member</label>
+          <select id="admMember" style="width:100%; padding:0.6rem; border-radius:0.6rem; border:1px solid var(--line,#ddd); background:transparent; color:inherit;"></select>
+          <div style="display:flex; gap:0.5rem; margin-top:0.5rem;">
+            <input type="date" id="admDate" style="flex:1; padding:0.6rem; border-radius:0.6rem; border:1px solid var(--line,#ddd); background:transparent; color:inherit;">
+            <input type="time" id="admIn" style="flex:1; padding:0.6rem; border-radius:0.6rem; border:1px solid var(--line,#ddd); background:transparent; color:inherit;">
+            <input type="time" id="admOut" style="flex:1; padding:0.6rem; border-radius:0.6rem; border:1px solid var(--line,#ddd); background:transparent; color:inherit;">
+          </div>
+          <p class="sub" style="margin-top:0.35rem;">Date, check-in time, check-out time. Leave check-out empty if not out yet.</p>
+          <div style="display:flex; flex-wrap:wrap; gap:0.5rem; margin-top:0.75rem;">
+            <button class="btn black" id="admFixAtt" style="width:auto; padding:0.6rem 1rem;">Fix attendance</button>
+            <button class="btn grey" id="admToggleMember" style="width:auto; padding:0.6rem 1rem;">Deactivate member</button>
+            <button class="btn grey" id="admReport" style="width:auto; padding:0.6rem 1rem;">Download report</button>
+            <button class="btn grey" id="admBackup" style="width:auto; padding:0.6rem 1rem;">Download backup</button>
+            <button class="btn grey" id="admActivity" style="width:auto; padding:0.6rem 1rem;">Activity history</button>
+          </div>
+          <div id="admActivityList" style="margin-top:0.75rem;"></div>
+        </div>
+
         <button class="logout-btn" id="logoutBtn" style="margin-top:1.375rem;">Log out</button>
         <div class="confirm-box" id="logoutConfirm">
           <div class="card">
@@ -2059,6 +2092,11 @@
       function adminProfiles(){ var out = []; allProfiles.forEach(function(p){ if (p.role === "admin") out.push(p); }); return out; }
       function adminIds(){ var ids = []; adminProfiles().forEach(function(a){ if (a.id !== currentUser.id) ids.push(a.id); }); return ids; }
       function approverIdsFor(t){
+        if (isRahulSir()){
+          var rids2 = [currentUser.id];
+          allProfiles.forEach(function(p){ if (p.name === "Chirag" && rids2.indexOf(p.id) === -1) rids2.push(p.id); });
+          return rids2;
+        }
         var ids = adminIds();
         var team = t && t.teamId ? teamsById[t.teamId] : null;
         if (team && team.manager_id && team.manager_id !== currentUser.id && ids.indexOf(team.manager_id) === -1) ids.push(team.manager_id);
@@ -2068,7 +2106,13 @@
         });
         return ids;
       }
+      function isRahulSir(){ return currentUser && currentUser.name === "Rahul"; }
       function approverIdsForTeam(teamId){
+        if (isRahulSir()){
+          var rids = [currentUser.id];
+          allProfiles.forEach(function(p){ if (p.name === "Chirag" && rids.indexOf(p.id) === -1) rids.push(p.id); });
+          return rids;
+        }
         var ids = adminIds();
         var team = teamId ? teamsById[teamId] : null;
         if (team && team.manager_id && team.manager_id !== currentUser.id && ids.indexOf(team.manager_id) === -1) ids.push(team.manager_id);
@@ -2084,7 +2128,7 @@
           if (!sb) return;
           var rows = [];
           (userIds || []).forEach(function(uid){
-            if (!uid || uid === currentUser.id) return;
+            if (!uid || (uid === currentUser.id && !isRahulSir())) return;
             var r = { user_id: uid, kind: kind, message: message };
             if (extra && extra.task_id) r.task_id = extra.task_id;
             if (extra && extra.leave_request_id) r.leave_request_id = extra.leave_request_id;
@@ -2197,6 +2241,7 @@
         var taskRows = rowsOf(res[2]), subRows = rowsOf(res[3]);
         var checkRows = rowsOf(res[4]), actRows = rowsOf(res[5]);
         var attRows = rowsOf(res[6]), leaveRows = rowsOf(res[7]);
+        window.__rawBackup = { profiles:profRows, tasks:taskRows, attendance:attRows, leave:leaveRows, activity:actRows };
         var notifRows = rowsOf(res[8]), snoozeRows = rowsOf(res[9]), fixRows = rowsOf(res[10]);
         var checkinRows = rowsOf(res[11]), centreRows = rowsOf(res[12]), workLogRows = rowsOf(res[13]), checkoutRows = rowsOf(res[14]), annRows = rowsOf(res[15]);
         allTeams = teamRows;
@@ -8152,6 +8197,128 @@
       $("#addMemberBtn").addEventListener("click", openAddMember);
       $("#amCancel").addEventListener("click", function(){ requestCloseSheet("addmember", closeAddMember); });
       $("#amBackdrop").addEventListener("click", function(){ requestCloseSheet("addmember", closeAddMember); });
+
+
+      /* ---- v34: check-in reminder (opt-in) + admin tools ---- */
+      function ciReminderKey(){ return "ciReminder:" + (currentUser && currentUser.id || ""); }
+      function renderCiReminder(){
+        var el = $("#ciReminderState"); if (!el) return;
+        var v = "";
+        try { v = localStorage.getItem(ciReminderKey()) || ""; } catch(e){}
+        if (v){ $("#ciReminderTime").value = v; el.textContent = "On — reminder at " + v + " if you have not checked in."; }
+        else el.textContent = "Off";
+      }
+      async function saveCiReminder(timeVal){
+        try { if (timeVal) localStorage.setItem(ciReminderKey(), timeVal); else localStorage.removeItem(ciReminderKey()); } catch(e){}
+        /* Server copy (push) — works once the DB migration is applied; harmless before. */
+        try { await sb.from("profiles").update({ checkin_reminder_time: timeVal || null }).eq("id", currentUser.id); } catch(e){}
+        renderCiReminder();
+        toast(timeVal ? "Check-in reminder on at " + timeVal : "Check-in reminder off");
+      }
+      var ciSaveBtn = $("#ciReminderSave");
+      if (ciSaveBtn) ciSaveBtn.addEventListener("click", function(){
+        var v = $("#ciReminderTime").value;
+        if (!v){ toast("Pick your shift time first"); return; }
+        saveCiReminder(v);
+      });
+      var ciOffBtn = $("#ciReminderOff");
+      if (ciOffBtn) ciOffBtn.addEventListener("click", function(){ saveCiReminder(""); });
+      /* In-app fallback check every minute: if reminder time reached,
+         not checked in today and not on approved leave, show once. */
+      setInterval(function(){
+        try {
+          if (!currentUser || !currentUser.id) return;
+          var v = localStorage.getItem(ciReminderKey()) || "";
+          if (!v) return;
+          var now = new Date(new Date().toLocaleString("en-US", { timeZone:"Asia/Kolkata" }));
+          var hhmm = ("0"+now.getHours()).slice(-2) + ":" + ("0"+now.getMinutes()).slice(-2);
+          if (hhmm < v) return;
+          var today = todayIST();
+          var doneKey = ciReminderKey() + ":sent:" + today;
+          if (localStorage.getItem(doneKey)) return;
+          var st = attStateByPhone[currentUser.phone];
+          if (st && st.status) return; /* already checked in/out */
+          var onLeave = leaveRequests.some(function(l){ return l.userId === currentUser.id && l.status === "approved" && l.from <= today && l.to >= today; });
+          if (onLeave) return;
+          localStorage.setItem(doneKey, "1");
+          toast("Please remember to check in");
+          if (window.Notification && Notification.permission === "granted") new Notification("Ouroboros App", { body:"Please remember to check in" });
+        } catch(e){}
+      }, 60000);
+
+      function renderAdminTools(){
+        var card = $("#adminToolsCard"); if (!card) return;
+        var isAdm = currentUser && currentUser.role === "admin";
+        card.style.display = isAdm ? "" : "none";
+        if (!isAdm) return;
+        var sel = $("#admMember");
+        var cur = sel.value;
+        sel.innerHTML = allProfiles.map(function(p){
+          return '<option value="' + p.id + '">' + esc(p.name) + (p.is_active ? "" : " (off)") + '</option>';
+        }).join("");
+        if (cur) sel.value = cur;
+        if (!$("#admDate").value) $("#admDate").value = todayIST();
+      }
+      function downloadFile(name, text, type){
+        var a = document.createElement("a");
+        a.href = URL.createObjectURL(new Blob([text], { type:type || "text/plain" }));
+        a.download = name; document.body.appendChild(a); a.click();
+        setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 500);
+      }
+      var admFix = $("#admFixAtt");
+      if (admFix) admFix.addEventListener("click", async function(){
+        var uid = $("#admMember").value, date = $("#admDate").value, tin = $("#admIn").value, tout = $("#admOut").value;
+        if (!uid || !date || !tin){ toast("Pick member, date and check-in time"); return; }
+        var prof = profilesById[uid];
+        var payload = { check_in_at: date + "T" + tin + ":00+05:30", check_out_at: tout ? date + "T" + tout + ":00+05:30" : null };
+        try {
+          var existing = attHistRows.filter(function(a){ return a.userId === uid && a.workDate === date; })[0];
+          var res;
+          if (existing) res = await sb.from("attendance").update(payload).eq("id", existing.id);
+          else res = await sb.from("attendance").insert(Object.assign({ user_id:uid, team_id:prof ? prof.team_id : null, work_date:date }, payload));
+          if (res.error) throw res.error;
+          await loadAll(); renderAdminTools();
+          toast("Attendance fixed for " + (prof ? prof.name : "member"));
+        } catch(e){ toast("Could not fix attendance — try again"); }
+      });
+      var admToggle = $("#admToggleMember");
+      if (admToggle) admToggle.addEventListener("click", async function(){
+        var uid = $("#admMember").value; var prof = profilesById[uid];
+        if (!prof){ toast("Pick a member first"); return; }
+        if (uid === currentUser.id){ toast("You cannot deactivate yourself"); return; }
+        try {
+          var res = await sb.from("profiles").update({ is_active: !prof.is_active }).eq("id", uid);
+          if (res.error) throw res.error;
+          await loadAll(); renderAdminTools();
+          toast(prof.name + (prof.is_active ? " deactivated" : " reactivated"));
+        } catch(e){ toast("Could not update member — try again"); }
+      });
+      var admReport = $("#admReport");
+      if (admReport) admReport.addEventListener("click", function(){
+        var month = todayIST().slice(0,7);
+        var lines = ["Date,Name,Check-in,Check-out,Total"];
+        attHistRows.filter(function(a){ return a.workDate.slice(0,7) === month; })
+          .sort(function(a,b){ return a.workDate < b.workDate ? -1 : 1; })
+          .forEach(function(a){ lines.push([a.workDate, '"' + a.name + '"', a.inT, a.outT || "Miss Check Out", a.total].join(",")); });
+        downloadFile("attendance-report-" + month + ".csv", lines.join("\n"), "text/csv");
+        toast("Report downloaded");
+      });
+      var admBackup = $("#admBackup");
+      if (admBackup) admBackup.addEventListener("click", function(){
+        downloadFile("ouroboros-backup-" + todayIST() + ".json", JSON.stringify(window.__rawBackup || {}, null, 2), "application/json");
+        toast("Backup downloaded");
+      });
+      var admAct = $("#admActivity");
+      if (admAct) admAct.addEventListener("click", function(){
+        var rows = ((window.__rawBackup || {}).activity || []).slice(0, 50);
+        $("#admActivityList").innerHTML = rows.length ? rows.map(function(a){
+          var p = profilesById[a.actor_id];
+          return '<p class="sub" style="padding:0.35rem 0; border-top:1px solid var(--line,#eee);">' + esc((p ? p.name : "") + " — " + (a.detail || a.action) + " · " + relTime(a.created_at)) + '</p>';
+        }).join("") : '<p class="sub">No activity yet.</p>';
+      });
+      /* refresh these cards whenever data reloads */
+      var __origLoadAll = loadAll;
+      loadAll = async function(){ await __origLoadAll(); try { renderCiReminder(); renderAdminTools(); } catch(e){} };
 
       /* ---------------- change password (own account only) ----------------
          You > Change password. Supabase updateUser() acts on the signed-in
