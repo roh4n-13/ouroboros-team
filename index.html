@@ -1067,6 +1067,29 @@
         #devibaApp *,#devibaApp *::before{animation-duration:.01ms !important;transition-duration:.01ms !important;}
         #devibaApp{scroll-behavior:auto;}
       }
+      /* ===== v47 unfolded Fold / wide screens =====
+         Closed phone (<700px) is untouched. Unfolded: content is a
+         centered column and cards flow masonry-style in 2 columns,
+         so a tall announcement poster no longer leaves a huge empty
+         cream gap under the short card beside it (grid rows did). */
+      @media (min-width:700px){
+        .phone{max-width:38rem;}
+        .screen{padding-left:2rem;padding-right:2rem;}
+        .dock{left:50%;right:auto;width:min(30rem,calc(100% - 2.5rem));transform:translateX(-50%);}
+        .dev-inner{max-width:62rem;padding-left:2rem;padding-right:2rem;padding-top:calc(2rem + env(safe-area-inset-top));}
+        .dev-hello{font-size:2.8rem;}
+        .dev-grid{display:block;columns:2;column-gap:1.25rem;margin-top:1.5rem;}
+        .dev-grid>.dev-card{display:inline-block;width:100%;margin:0 0 1.25rem;
+          break-inside:avoid;-webkit-column-break-inside:avoid;vertical-align:top;}
+        .dev-grid>.dev-wide{display:block;column-span:all;}
+        .dev-ann-photo img{max-height:26rem;}
+        .dev-nav{width:min(34rem,calc(100% - 3rem));}
+        #devibaApp.dev-sub-open .dev-inner{max-width:62rem;}
+        .dev-subpage{max-width:48rem;}
+      }
+      @media (min-width:1150px){
+        .dev-inner{max-width:66rem;}
+      }
 </style>
   </head>
   <body class="dark">
