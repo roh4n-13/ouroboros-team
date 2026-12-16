@@ -2485,6 +2485,16 @@
         });
         return ids;
       }
+      /* Help push preview: "Deviba: <text>" / "Rohan: <text>", max 120
+         chars of text. The notifications_insert_help RLS policy rebuilds
+         this exact string from the real help_messages row, so keep the
+         normalisation/truncation in sync with the migration. */
+      function helpPushText(name, text){
+        var t=String(text||"").replace(/\s+/g," ").trim();
+        var chars=Array.from(t);
+        if(chars.length>120) t=chars.slice(0,117).join("").trimEnd()+"\u2026";
+        return name+": "+t;
+      }
       /* Best-effort notification insert — never blocks the action. */
       async function notifyUsers(userIds, kind, message, extra){
         try{
@@ -9385,7 +9395,7 @@
           var ins=await sb.from("help_messages").insert({sender_id:currentUser.id,recipient_id:rohan?rohan.id:null,body:body}).select("id").single();
           if(!ins.error) saved=true;
         }catch(e){}
-        if(rohan) await notifyUsers([rohan.id],"nudge","Deviba sent you a message",{});
+        if(saved && rohan) await notifyUsers([rohan.id],"nudge",helpPushText("Deviba",body),{});
         if(!saved){
           devHelpRows.unshift({sender_id:currentUser.id,body:body,created_at:new Date().toISOString(),seen_at:null,reply_body:null});
           try{ localStorage.setItem("devibaHelp:"+currentUser.id,JSON.stringify(devHelpRows.slice(0,30))); }catch(e){}
@@ -9556,7 +9566,7 @@
             var ins=await sb.from("help_messages").insert({sender_id:currentUser.id,recipient_id:deviba,body:txt});
             if(ins.error) throw ins.error;
           }
-          if(deviba) await notifyUsers([deviba],"nudge","Rohan replied to your message",{});
+          if(deviba) await notifyUsers([deviba],"nudge",helpPushText("Rohan",txt),{});
           helpAdminDraft="";
           helpAdminLastHtml=null;
           await renderHelpAdmin();
