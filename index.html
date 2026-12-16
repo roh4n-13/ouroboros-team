@@ -8968,6 +8968,10 @@
         devRestoreScroll();
       }
       var devLeaveReason = {}; var devLastHtml = ""; var devLastNavKey = "";
+      function isRohanHelp(){
+        if (!currentUser || !currentUser.id) return false;
+        return String(currentUser.phone||"").replace(/\D/g,"").slice(-10) === "9998851767";
+      }
       function isDeviba(){
         if (!currentUser || !currentUser.id) return false;
         if (String(currentUser.phone||"").replace(/\D/g,"").slice(-10) === "9898164336") return true;
@@ -9536,14 +9540,14 @@
       }
       async function renderHelpAdmin(){
         var card=$("#helpAdminCard"); if(!card) return;
-        var isAdm=currentUser&&currentUser.role==="admin";
+        var isAdm=isRohanHelp(); /* Help is private: Rohan only, not other Admins */
         card.style.display=isAdm?"":"none";
         if(!isAdm) return;
         var page=$("#helpAdminChatPage");
         var ae2=document.activeElement;
         if (ae2 && page && page.contains(ae2) && ae2.tagName==="INPUT") return;
         try{
-          var res=await sb.from("help_messages").select("id,sender_id,recipient_id,body,reply_body,seen_at,replied_at,created_at").order("created_at",{ascending:false}).limit(50);
+          var res=await sb.from("help_messages").select("id,sender_id,recipient_id,body,reply_body,seen_at,replied_at,created_at").or("sender_id.eq."+currentUser.id+",recipient_id.eq."+currentUser.id).order("created_at",{ascending:false}).limit(50);
           if(res.error) throw res.error;
           helpAdminRows=res.data||[];
           helpAdminDbOk=true;
@@ -9567,11 +9571,13 @@
       }
       var helpAdminOpenBtn=$("#helpAdminOpen");
       if(helpAdminOpenBtn) helpAdminOpenBtn.addEventListener("click",function(){
+        if(!isRohanHelp()) return;
         navTo("helpchat");
         helpAdminLastHtml=null;
         renderHelpAdmin();
       });
       async function admSendHelpReply(){
+        if(!isRohanHelp()) return;
         var txt=(helpAdminDraft||"").trim();
         if(!txt){ toast("Write your reply first"); return; }
         var btn=$("#admHelpSend"); if(btn){ btn.disabled=true; btn.style.opacity=".55"; }
@@ -9664,7 +9670,7 @@
           devRender();
         } else {
           var a=$("#devibaApp"); if(a){a.classList.remove("on");a.classList.remove("dev-sub-open");} devPanel="";
-          if(currentUser && currentUser.role==="admin" && (currentScreen==="you" || currentScreen==="helpchat")) renderHelpAdmin();
+          if(isRohanHelp() && (currentScreen==="you" || currentScreen==="helpchat")) renderHelpAdmin();
         }
       }catch(e){} }, 4000);
 
