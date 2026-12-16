@@ -9385,7 +9385,7 @@
           var ins=await sb.from("help_messages").insert({sender_id:currentUser.id,recipient_id:rohan?rohan.id:null,body:body}).select("id").single();
           if(!ins.error) saved=true;
         }catch(e){}
-        if(rohan) await notifyUsers([rohan.id],"nudge","Help from Deviba: "+body,{});
+        if(rohan) await notifyUsers([rohan.id],"nudge","Deviba sent you a message",{});
         if(!saved){
           devHelpRows.unshift({sender_id:currentUser.id,body:body,created_at:new Date().toISOString(),seen_at:null,reply_body:null});
           try{ localStorage.setItem("devibaHelp:"+currentUser.id,JSON.stringify(devHelpRows.slice(0,30))); }catch(e){}
@@ -9556,7 +9556,7 @@
             var ins=await sb.from("help_messages").insert({sender_id:currentUser.id,recipient_id:deviba,body:txt});
             if(ins.error) throw ins.error;
           }
-          if(deviba) await notifyUsers([deviba],"nudge","Rohan replied to your help message",{});
+          if(deviba) await notifyUsers([deviba],"nudge","Rohan replied to your message",{});
           helpAdminDraft="";
           helpAdminLastHtml=null;
           await renderHelpAdmin();
