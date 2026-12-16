@@ -7804,6 +7804,7 @@
       var QA_TEAM_TINTS = { "Art":"#E7E2FF", "Cafe Table":"#FBEEDD", "Theatre":"#DFF2EA", "Team 4":"#E1ECFD" };
       /* Team members for the assign picker load from profiles in the
          wiring step — no availability labels until then (S-10). */
+      function isChiragSir(){ return !!(currentUser && currentUser.role === "manager" && (String(currentUser.phone||"").replace(/\D/g,"").slice(-10) === "9274728760" || currentUser.name === "Chirag")); }
       function qaMembersFor(team){
         return allProfiles.filter(function(p){ return p.is_active && p.teamName === team; })
           .map(function(p){ return { id:p.id, name:p.name }; });
@@ -7843,7 +7844,7 @@
         }
         if (kind === "team"){
           title.textContent = "Team";
-          (role === "manager" ? [currentUser.team] : QA_TEAMS).forEach(function(t){
+          ((role === "manager" && !isChiragSir()) ? [currentUser.team] : QA_TEAMS).forEach(function(t){
             addOpt('<span class="status-dot" style="background:' + QA_TEAM_COLORS[t] + ';"></span><span class="grow">' + t + '</span>', t === qa.team, function(){
               if (qa.team !== t){
                 qa.team = t;
@@ -8900,7 +8901,7 @@
          Reuses live data + existing actions; regular app untouched
          for everyone else. List/Help use new tables when the
          migration is applied, with safe fallbacks before that. */
-      var devTab = "home", devPeopleIds = null, devPeopleServer = false;
+      var devTab = "home", devPeopleIds = null, devPeopleServer = false, devPeopleLoaded = false, devPeopleLoading = false;
       var devHelpRows = [], devHelpLoaded = false;
       var devForm = { title:"", desc:"", assigneeId:null, photoBlob:null, photoUrl:null, open:false };
       var devHelpText = "", devPanel = "";
@@ -8981,35 +8982,59 @@
         return devPeopleIds.map(function(id){ return profilesById[id]; }).filter(Boolean);
       }
       async function devLoadPeople(){
-        if (!isDeviba()) return;
+        if (!isDeviba() || devPeopleLoaded || devPeopleLoading) return;
+        devPeopleLoading = true;
         var local = null;
         try{ local = JSON.parse(localStorage.getItem("devibaPeople:"+currentUser.id)||"null"); }catch(e){}
-        if (Array.isArray(local) && local.length) devPeopleIds = local;
         try{
           var res = await sb.from("deviba_people").select("member_id").eq("owner_id", currentUser.id);
-          if (!res.error && res.data && res.data.length){
-            devPeopleIds = res.data.map(function(r){ return r.member_id; });
+          if (!res.error){
             devPeopleServer = true;
-          } else if (!res.error){
-            devPeopleServer = true;
-            if (!devPeopleIds) devPeopleIds = devDefaultPeople();
-            devSavePeople(true);
+            var merged = (res.data||[]).map(function(r){ return r.member_id; });
+            /* union with this phone's saved list so an added member
+               is never lost by a stale/empty server list */
+            (Array.isArray(local)?local:[]).forEach(function(id){ if (merged.indexOf(id)===-1) merged.push(id); });
+            (devPeopleIds||[]).forEach(function(id){ if (merged.indexOf(id)===-1) merged.push(id); });
+            if (!merged.length) merged = devDefaultPeople();
+            devPeopleIds = merged;
+            /* backfill server per-member (insert only missing) */
+            var serverIds = (res.data||[]).map(function(r){ return r.member_id; });
+            for (var i=0;i<merged.length;i++){
+              if (serverIds.indexOf(merged[i])===-1){
+                try{ await sb.from("deviba_people").insert({ owner_id:currentUser.id, member_id:merged[i] }); }catch(e){}
+              }
+            }
+          } else if (Array.isArray(local) && local.length){
+            devPeopleIds = local;
           }
-        }catch(e){}
+        }catch(e){
+          if (Array.isArray(local) && local.length) devPeopleIds = local;
+        }
         if (!devPeopleIds || !devPeopleIds.length) devPeopleIds = devDefaultPeople();
+        try{ localStorage.setItem("devibaPeople:"+currentUser.id, JSON.stringify(devPeopleIds||[])); }catch(e){}
+        devPeopleLoaded = true; devPeopleLoading = false;
       }
-      async function devSavePeople(silent){
+      /* Per-member save (v50): add inserts ONE row, remove deletes
+         ONE row. Never delete+rewrite the whole list — that wiped
+         extra members when the in-memory list was the default. */
+      async function devAddPerson(id){
+        if (!devPeopleIds) devPeopleIds = devDefaultPeople();
+        if (devPeopleIds.indexOf(id)===-1) devPeopleIds.push(id);
         try{ localStorage.setItem("devibaPeople:"+currentUser.id, JSON.stringify(devPeopleIds||[])); }catch(e){}
         try{
-          var del = await sb.from("deviba_people").delete().eq("owner_id", currentUser.id);
-          if (del.error) throw del.error;
-          var rows = (devPeopleIds||[]).map(function(id){ return { owner_id:currentUser.id, member_id:id }; });
-          if (rows.length){
-            var ins = await sb.from("deviba_people").insert(rows);
-            if (ins.error) throw ins.error;
-          }
+          var ins = await sb.from("deviba_people").insert({ owner_id:currentUser.id, member_id:id });
+          if (ins.error && String(ins.error.code||"")!=="23505") throw ins.error;
           devPeopleServer = true;
-        }catch(e){ devPeopleServer = false; if (!silent) toast("Saved on this phone"); }
+        }catch(e){ devPeopleServer = false; toast("Saved on this phone"); }
+      }
+      async function devRemovePerson(id){
+        devPeopleIds = (devPeopleIds||[]).filter(function(x){ return x!==id; });
+        try{ localStorage.setItem("devibaPeople:"+currentUser.id, JSON.stringify(devPeopleIds||[])); }catch(e){}
+        try{
+          var del = await sb.from("deviba_people").delete().eq("owner_id", currentUser.id).eq("member_id", id);
+          if (del.error) throw del.error;
+          devPeopleServer = true;
+        }catch(e){ devPeopleServer = false; toast("Saved on this phone"); }
       }
       function rohanProfile(){
         var r = profilesByName["Rohan"];
@@ -9290,12 +9315,11 @@
           devConfirm("Log out?","You can sign in again with your number and password.","Log out",function(){ signOut(); });
         });
         $$("[data-devadd]").forEach(function(b){ b.addEventListener("click",async function(){
-          devPeopleIds.push(b.getAttribute("data-devadd")); await devSavePeople(); devRender(); toast("Added to your list");
+          await devAddPerson(b.getAttribute("data-devadd")); devRender(); toast("Added to your list");
         }); });
         $$("[data-devremove]").forEach(function(b){ b.addEventListener("click",async function(){
           if (devPeopleIds.length<=1){ toast("At least one person must stay in your list"); return; }
-          devPeopleIds = devPeopleIds.filter(function(id){ return id!==b.getAttribute("data-devremove"); });
-          await devSavePeople(); devRender(); toast("Removed from your list");
+          await devRemovePerson(b.getAttribute("data-devremove")); devRender(); toast("Removed from your list");
         }); });
         $$("[data-devleavereason]").forEach(function(inp){ inp.addEventListener("input",function(){ devLeaveReason[inp.getAttribute("data-devleavereason")]=inp.value; }); });
         $$("[data-devleaveapprove]").forEach(function(b){ b.addEventListener("click",function(){ devDecideLeave(b.getAttribute("data-devleaveapprove"),true); }); });
@@ -9628,7 +9652,7 @@
       loadAll = async function(){
         await __origLoadAll2();
         try{
-          if(isDeviba() && !devPeopleIds) await devLoadPeople();
+          if(isDeviba() && !devPeopleLoaded) await devLoadPeople();
           if(isDeviba() && devPanel==="help") await devLoadHelp();
           devRender();
           renderHelpAdmin();
