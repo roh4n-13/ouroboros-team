@@ -6252,7 +6252,7 @@
         $("#lvToVal").textContent = lvTo ? dateLabel(lvTo) : "Pick a date";
         var tw = $("#lvTypeChips");
         tw.innerHTML = "";
-        ["Casual", "Sick", "Other"].forEach(function(t){
+        ["Casual", "Sick", "Weekly", "Other"].forEach(function(t){
           var b = document.createElement("button");
           b.className = "reason-chip" + (lvType === t ? " sel" : "");
           b.textContent = t;
