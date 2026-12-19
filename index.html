@@ -2266,6 +2266,22 @@
         </div>
       </div>
 
+      <!-- ================= HALF DAY CHECK-OUT SHEET ================= -->
+      <div class="picker-wrap" id="halfDayWrapSheet">
+        <div class="picker-backdrop" id="halfDayBackdrop"></div>
+        <div class="picker" role="dialog" aria-label="Half Day check-out">
+          <div class="grabber"></div>
+          <p class="picker-title" id="halfDayTitle">Half Day</p>
+          <p class="move-hint" id="halfDayHint"></p>
+          <div id="halfDayReasonWrap">
+            <p class="due-sec-label">Reason</p>
+            <div class="login-field"><input id="halfDayReason" type="text" placeholder="Personal work / health / manager permission" autocomplete="off" /></div>
+          </div>
+          <button class="btn accent" id="halfDaySubmit" style="margin-top:1rem;">Continue check-out</button>
+          <button class="picker-cancel" id="halfDayCancel">Cancel</button>
+        </div>
+      </div>
+
       <!-- ================= CHECK-OUT REQUEST SHEET ================= -->
       <div class="picker-wrap" id="checkoutReqWrapSheet">
         <div class="picker-backdrop" id="checkoutReqBackdrop"></div>
@@ -2691,7 +2707,7 @@
           sb.from("submissions").select("id,task_id,submitted_by,note,photo_paths,decision,reject_reason,submitted_at,decided_at").order("submitted_at", { ascending:false }),
           sb.from("task_checklist_items").select("id,task_id,text,is_done,position,created_by").order("position", { ascending:true }),
           sb.from("activity_log").select("id,task_id,actor_id,action,detail,created_at").order("created_at", { ascending:false }).limit(1000),
-          sb.from("attendance").select("id,user_id,organisation_id,team_id,work_date,check_in_at,check_out_at").order("work_date", { ascending:false }).limit(2000),
+          sb.from("attendance").select("id,user_id,organisation_id,team_id,work_date,check_in_at,check_out_at,checkout_reason").order("work_date", { ascending:false }).limit(2000),
           sb.from("leave_requests").select("id,user_id,team_id,date_from,date_to,type,reason,status,decided_by,reject_reason,decided_at,created_at").order("created_at", { ascending:false }),
           sb.from("notifications").select("id,user_id,kind,task_id,leave_request_id,fix_request_id,checkin_request_id,checkout_request_id,announcement_id,message,is_read,created_at").eq("user_id", currentUser.id).order("created_at", { ascending:false }).limit(100),
           sb.from("task_snoozes").select("id,user_id,task_id,snoozed_until,created_at"),
@@ -2745,7 +2761,7 @@
           var p = profilesById[a.user_id] || null;
           var inMs = new Date(a.check_in_at).getTime();
           var outMs = a.check_out_at ? new Date(a.check_out_at).getTime() : null;
-          return { id:a.id, userId:a.user_id, name: p ? p.name : "", phone: p ? p.phone : "", teamKey: p ? p.teamKey : null, teamLabel: p ? (p.teamName || "Admin") : "", workDate:a.work_date, inAt:inMs, outAt:outMs, inT:fmtTimeIST(a.check_in_at), outT: a.check_out_at ? fmtTimeIST(a.check_out_at) : "", total: outMs ? fmtHM(Math.max(1, Math.round((outMs - inMs) / 60000))) : "", durMin: outMs ? Math.max(1, Math.round((outMs - inMs) / 60000)) : 0, dayKind: attDayKind(outMs ? Math.max(1, Math.round((outMs - inMs) / 60000)) : 0, !!outMs), missed: !outMs };
+          return { id:a.id, userId:a.user_id, name: p ? p.name : "", phone: p ? p.phone : "", teamKey: p ? p.teamKey : null, teamLabel: p ? (p.teamName || "Admin") : "", workDate:a.work_date, inAt:inMs, outAt:outMs, inT:fmtTimeIST(a.check_in_at), outT: a.check_out_at ? fmtTimeIST(a.check_out_at) : "", total: outMs ? fmtHM(Math.max(1, Math.round((outMs - inMs) / 60000))) : "", durMin: outMs ? Math.max(1, Math.round((outMs - inMs) / 60000)) : 0, dayKind: attDayKind(outMs ? Math.max(1, Math.round((outMs - inMs) / 60000)) : 0, !!outMs), checkoutReason: a.checkout_reason || "", missed: !outMs };
         });
         attStateByPhone = {};
         attRows.forEach(function(a){
@@ -3273,12 +3289,13 @@
       /* ---------------- count-up ---------------- */
       function fmtHM(mins){ return Math.floor(mins/60) + "h " + (mins%60) + "m"; }
       /* Half Day rule (Rohan, 19 Dec 2026): checkout after completing
-         4 hours but before 8 hours = Half Day. Under 4 hours is not
-         a Half Day; 8 hours or more is a full Present day. */
+         4 hours but before 8 hours = Half Day, with a 5-minute grace
+         (3h 55m counts). Under that is not a Half Day; 8 hours or
+         more is a full Present day. */
       function attDayKind(durMin, hasOut){
         if (!hasOut) return "p";
         if (durMin >= 480) return "p";
-        if (durMin >= 240) return "h";
+        if (durMin >= 235) return "h";
         return "s";
       }
       function attDayLabel(kind){
@@ -5037,13 +5054,62 @@
         await loadAll();
         toast("Checked in at " + fmtTimeIST(new Date().toISOString()));
       }
+      var pendingCheckoutReason = "";
       async function doSelfCheckOut(){
         var today = todayIST();
-        var upd = await sb.from("attendance").update({ check_out_at:new Date().toISOString() }).eq("user_id", currentUser.id).eq("work_date", today).is("check_out_at", null);
+        var st = attState();
+        var outIso = new Date().toISOString();
+        var patch = { check_out_at:outIso };
+        if (pendingCheckoutReason) patch.checkout_reason = pendingCheckoutReason;
+        var upd = await sb.from("attendance").update(patch).eq("user_id", currentUser.id).eq("work_date", today).is("check_out_at", null);
+        if (upd.error && pendingCheckoutReason){
+          /* Before the checkout_reason migration lands, never block
+             the check-out itself for the reason. */
+          upd = await sb.from("attendance").update({ check_out_at:outIso }).eq("user_id", currentUser.id).eq("work_date", today).is("check_out_at", null);
+        }
         if (upd.error) throw upd.error;
+        var mins = st.inAt ? Math.round((Date.now() - st.inAt) / 60000) : 0;
+        if (attDayKind(mins, true) === "h"){
+          await notifyUsers(approverIdsForTeam(currentUser.teamId), "nudge",
+            currentUser.name + " checked out — Half Day (" + fmtHM(mins) + ")" + (pendingCheckoutReason ? " · " + pendingCheckoutReason : ""), {});
+        }
+        pendingCheckoutReason = "";
         await loadAll();
-        toast("Checked out at " + fmtTimeIST(new Date().toISOString()));
+        toast("Checked out at " + fmtTimeIST(outIso) + (attDayKind(mins, true) === "h" ? " · Half Day" : ""));
       }
+      /* Early / Half Day gate before the location check: under
+         3h 55m warns Half Day will not count; 3h 55m to under 8h
+         asks the Half Day reason. Continue runs the normal
+         geofenced check-out (or outside request) flow. */
+      var halfDayWrapSheet = $("#halfDayWrapSheet");
+      var halfDayContinue = null;
+      function closeHalfDay(){ hidePickerWrap(halfDayWrapSheet); }
+      function openHalfDayGate(mins, proceed){
+        var half = mins >= 235;
+        $("#halfDayTitle").textContent = half ? "Half Day check-out" : "4 hours not complete";
+        $("#halfDayHint").textContent = half
+          ? "You have completed " + fmtHM(mins) + ". Checking out now will mark today as Half Day. Please write the reason."
+          : "You have completed " + fmtHM(mins) + ". If you check out now, today will not count as Half Day.";
+        $("#halfDayReasonWrap").style.display = half ? "" : "none";
+        $("#halfDayReason").value = "";
+        $("#halfDaySubmit").textContent = half ? "Continue check-out" : "Check out anyway";
+        halfDayContinue = proceed;
+        showPickerWrap(halfDayWrapSheet);
+        pushSheet("halfday");
+      }
+      attachSheetDrag(halfDayWrapSheet, function(){ requestCloseSheet("halfday", closeHalfDay); });
+      $("#halfDayCancel").addEventListener("click", function(){ requestCloseSheet("halfday", closeHalfDay); });
+      $("#halfDayBackdrop").addEventListener("click", function(){ requestCloseSheet("halfday", closeHalfDay); });
+      $("#halfDaySubmit").addEventListener("click", async function(){
+        if (guardTap(this)) return;
+        var st = attState();
+        var mins = st.inAt ? Math.round((Date.now() - st.inAt) / 60000) : 0;
+        var reason = $("#halfDayReason").value.trim();
+        if (mins >= 235 && mins < 480 && !reason){ toast("Please write the Half Day reason"); return; }
+        pendingCheckoutReason = mins >= 235 && mins < 480 ? reason : "";
+        requestCloseSheet("halfday", closeHalfDay);
+        if (halfDayContinue) await halfDayContinue();
+      });
       $("#checkoutBtn").addEventListener("click", async function(){
         if (guardTap(this)) return;
         var st = attState();
@@ -5065,6 +5131,25 @@
               openCheckinReq(pos.error, null, pos);
             }
           } else {
+            var minsNow = st.inAt ? Math.round((Date.now() - st.inAt) / 60000) : 999;
+            if (minsNow < 480){
+              var btnEl = this;
+              openHalfDayGate(minsNow, async function(){
+                try{
+                  var geo3 = centreGeo();
+                  var pos3 = await getBestPosition(function(best){ btnEl.textContent = locationProgressLabel(best); });
+                  if (!pos3.error){
+                    var dec3 = locationDecision(pos3, geo3);
+                    if (dec3.inside){ await doSelfCheckOut(); return; }
+                    openCheckoutReq(dec3.weak ? "weak" : "outside", dec3.distanceM, pos3);
+                  } else {
+                    openCheckoutReq(pos3.error, null, pos3);
+                  }
+                }catch(e){ toast("Couldn't save attendance — try again"); }
+                finally { renderAttendance(); }
+              });
+              return;
+            }
             /* Geofenced check-out, mirroring check-in: inside the
                centre area → check out directly. Outside (or the
                location cannot be read) → request flow; a Manager
@@ -6109,7 +6194,7 @@
         if (row){
           if (row.outAt){
             var kind = row.dayKind || attDayKind(row.durMin || 0, true);
-            return { kind:kind === "s" ? "a" : kind, title:label, chip:'<span class="chip solid-' + (kind === "s" ? "a" : kind) + '">' + attDayLabel(kind) + '</span>', sub:"In " + row.inT + " · Out " + row.outT + " · " + fmtHM(row.durMin) };
+            return { kind:kind === "s" ? "a" : kind, title:label, chip:'<span class="chip solid-' + (kind === "s" ? "a" : kind) + '">' + attDayLabel(kind) + '</span>', sub:"In " + row.inT + " · Out " + row.outT + " · " + fmtHM(row.durMin) + (row.checkoutReason ? " · " + row.checkoutReason : "") };
           }
           return { kind:"p", title:label, chip:'<span class="chip solid-p">Present</span>', sub:"In " + row.inT + " · Check-out missing" };
         }
