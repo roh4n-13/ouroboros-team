@@ -522,6 +522,7 @@
       .rep-date{ font-size:0.8125rem; font-weight:500; color:var(--sec); white-space:nowrap; }
       .rep-date .lb{ font-weight:600; }
       .rep-date .lb.p{ color:var(--cp); }
+      .rep-date .lb.h{ color:#3157A8; }
       .rep-date .lb.l{ color:var(--cl); }
       .rep-date .lb.a{ color:var(--ca); }
       /* Member-detail day rows carry their status as the whole row's
@@ -534,10 +535,13 @@
       .rep-day{ border-radius:0.875rem; padding-left:0.875rem; padding-right:0.875rem; margin:0.4375rem 0; }
       .rep-day + .rep-day{ border-top:none; }
       .rep-day.p{ background:var(--cpb); }
+      .rep-day.h{ background:#E7EEFC; }
+      body.dark .rep-day.h{ background:rgba(49,87,168,.28); }
       .rep-day.l{ background:var(--clb); }
       .rep-day.a{ background:var(--cab); }
       .rep-day .chip{ font-size:0.8125rem; padding:0.4375rem 0.75rem; }
       .chip.solid-p{ background:var(--cp); color:#fff; }
+      .chip.solid-h{ background:#3157A8; color:#fff; }
       .chip.solid-l{ background:var(--cl); color:#3A2A05; }
       .chip.solid-a{ background:var(--ca); color:#fff; }
       body.dark .chip.solid-p{ color:#0B2E23; }
@@ -565,6 +569,7 @@
       .rep-leg{ display:flex; align-items:center; gap:0.4375rem; font-size:0.8125rem; line-height:1.35; }
       .rep-dot{ width:0.5rem; height:0.5rem; border-radius:50%; flex:none; }
       .rep-dot.p{ background:var(--cp); }
+      .rep-dot.h{ background:#3157A8; }
       .rep-dot.l{ background:var(--cl); }
       .rep-dot.a{ background:var(--ca); }
       .rep-leg .lb{ font-weight:600; }
@@ -2740,7 +2745,7 @@
           var p = profilesById[a.user_id] || null;
           var inMs = new Date(a.check_in_at).getTime();
           var outMs = a.check_out_at ? new Date(a.check_out_at).getTime() : null;
-          return { id:a.id, userId:a.user_id, name: p ? p.name : "", phone: p ? p.phone : "", teamKey: p ? p.teamKey : null, teamLabel: p ? (p.teamName || "Admin") : "", workDate:a.work_date, inAt:inMs, outAt:outMs, inT:fmtTimeIST(a.check_in_at), outT: a.check_out_at ? fmtTimeIST(a.check_out_at) : "", total: outMs ? fmtHM(Math.max(1, Math.round((outMs - inMs) / 60000))) : "", durMin: outMs ? Math.max(1, Math.round((outMs - inMs) / 60000)) : 0, missed: !outMs };
+          return { id:a.id, userId:a.user_id, name: p ? p.name : "", phone: p ? p.phone : "", teamKey: p ? p.teamKey : null, teamLabel: p ? (p.teamName || "Admin") : "", workDate:a.work_date, inAt:inMs, outAt:outMs, inT:fmtTimeIST(a.check_in_at), outT: a.check_out_at ? fmtTimeIST(a.check_out_at) : "", total: outMs ? fmtHM(Math.max(1, Math.round((outMs - inMs) / 60000))) : "", durMin: outMs ? Math.max(1, Math.round((outMs - inMs) / 60000)) : 0, dayKind: attDayKind(outMs ? Math.max(1, Math.round((outMs - inMs) / 60000)) : 0, !!outMs), missed: !outMs };
         });
         attStateByPhone = {};
         attRows.forEach(function(a){
@@ -2750,14 +2755,14 @@
           var inMs = new Date(a.check_in_at).getTime();
           var outMs = a.check_out_at ? new Date(a.check_out_at).getTime() : null;
           var mins = outMs ? Math.max(1, Math.round((outMs - inMs) / 60000)) : Math.max(0, Math.floor((nowMs - inMs) / 60000));
-          attStateByPhone[p.phone] = { status: outMs ? "out" : "in", inTime:fmtTimeIST(a.check_in_at), outTime: a.check_out_at ? fmtTimeIST(a.check_out_at) : "", big:fmtHM(mins), outBig: outMs ? fmtHM(mins) : "0h 0m", mins:mins, dur: outMs ? fmtHM(mins) : fmtHM(mins) + " so far", inAt:inMs, outAt:outMs, attId:a.id, workDate:a.work_date };
+          attStateByPhone[p.phone] = { status: outMs ? "out" : "in", inTime:fmtTimeIST(a.check_in_at), outTime: a.check_out_at ? fmtTimeIST(a.check_out_at) : "", big:fmtHM(mins), outBig: outMs ? fmtHM(mins) : "0h 0m", mins:mins, dur: outMs ? fmtHM(mins) : fmtHM(mins) + " so far", dayKind: attDayKind(mins, !!outMs), inAt:inMs, outAt:outMs, attId:a.id, workDate:a.work_date };
         });
         var leaveTodayIds = {};
         leaveRows.forEach(function(lv){ if (lv.status === "approved" && lv.date_from <= today && lv.date_to >= today) leaveTodayIds[lv.user_id] = true; });
         rosterProfiles = allProfiles.filter(function(p){ return p.is_active; }).map(function(p){
           var st = attStateByPhone[p.phone];
           var color = p.role === "admin" ? "var(--ink)" : p.color;
-          return { id:p.id, name:p.name, phone:p.phone, teamKey: p.teamKey, groupKey: p.role === "admin" ? "admin" : p.teamKey, teamLabel: p.role === "admin" ? "Admin" : (p.teamName || ""), color:color, initials:initialsOf(p.name), status: st ? st.status : "none", onLeave: !!leaveTodayIds[p.id], inTime: st ? st.inTime : "", outTime: st ? st.outTime : "", dur: st ? st.dur : "", total: st && st.status === "out" ? st.outBig : "" };
+          return { id:p.id, name:p.name, phone:p.phone, teamKey: p.teamKey, groupKey: p.role === "admin" ? "admin" : p.teamKey, teamLabel: p.role === "admin" ? "Admin" : (p.teamName || ""), color:color, initials:initialsOf(p.name), status: st ? st.status : "none", onLeave: !!leaveTodayIds[p.id], inTime: st ? st.inTime : "", outTime: st ? st.outTime : "", dur: st ? st.dur : "", dayKind: st ? (st.dayKind || "p") : "", total: st && st.status === "out" ? st.outBig : "" };
         });
         leaveRequests = leaveRows.map(function(lv){
           var p = profilesById[lv.user_id] || null;
@@ -3267,6 +3272,18 @@
 
       /* ---------------- count-up ---------------- */
       function fmtHM(mins){ return Math.floor(mins/60) + "h " + (mins%60) + "m"; }
+      /* Half Day rule (Rohan, 19 Dec 2026): checkout after completing
+         4 hours but before 8 hours = Half Day. Under 4 hours is not
+         a Half Day; 8 hours or more is a full Present day. */
+      function attDayKind(durMin, hasOut){
+        if (!hasOut) return "p";
+        if (durMin >= 480) return "p";
+        if (durMin >= 240) return "h";
+        return "s";
+      }
+      function attDayLabel(kind){
+        return kind === "h" ? "Half Day" : kind === "s" ? "Below 4h" : "Present";
+      }
       function countUp(el){
         var target = parseInt(el.getAttribute("data-cu"), 10);
         var fmt = el.getAttribute("data-fmt");
@@ -4459,7 +4476,7 @@
           B.innerHTML =
             '<p class="w-label">Attendance</p>' +
             '<p class="w-big">' + (stm.status === "none" ? "Not in" : stm.status === "out" ? stm.outBig : stm.big) + '</p>' +
-            '<p class="w-sub">' + (stm.status === "none" ? "Tap to check in" : stm.status === "out" ? "Checked out · " + (stm.outTime || "") : "In since " + stm.inTime) + '</p>';
+            '<p class="w-sub">' + (stm.status === "none" ? "Tap to check in" : stm.status === "out" ? "Checked out · " + (stm.outTime || "") + (stm.dayKind === "h" ? " · Half Day" : "") : "In since " + stm.inTime) + '</p>';
           B.onclick = function(){ navTo("attendance"); };
           return;
         }
@@ -4468,7 +4485,7 @@
         A.innerHTML =
           '<p class="w-label">Attendance</p>' +
           '<p class="w-big">' + (st.status === "none" ? "Not in" : '<span data-cu="' + st.mins + '" data-fmt="hm">' + (st.status === "out" ? st.outBig : st.big) + '</span>') + '</p>' +
-          '<p class="w-sub">' + (st.status === "none" ? "Tap to check in" : st.status === "out" ? "Checked out · " + (st.outTime || "") : "In since " + st.inTime) + '</p>';
+          '<p class="w-sub">' + (st.status === "none" ? "Tap to check in" : st.status === "out" ? "Checked out · " + (st.outTime || "") + (st.dayKind === "h" ? " · Half Day" : "") : "In since " + st.inTime) + '</p>';
         cuSeed(A, prevAtt, st.mins, "hm");
         A.onclick = function(){ navTo("attendance"); };
         var roster = scopedRoster();
@@ -4893,7 +4910,7 @@
         } else {
           big.textContent = st.status === "out" ? st.outBig : st.big;
         }
-        $("#attSince").textContent = st.status === "none" ? "Not checked in yet" : st.status === "out" ? "Checked out · " + (st.outTime || "") : "In since " + st.inTime;
+        $("#attSince").textContent = st.status === "none" ? "Not checked in yet" : st.status === "out" ? "Checked out · " + (st.outTime || "") + (st.dayKind === "h" ? " · Half Day" : "") : "In since " + st.inTime;
         $("#attInTime").textContent = st.status === "none" ? "—" : st.inTime;
         var out = $("#attOutState");
         if (st.status === "out"){ out.textContent = st.outTime || "—"; out.style.color = "var(--ink)"; }
@@ -4906,7 +4923,7 @@
         } else if (st.status === "in"){
           btn.textContent = "Check out";
         } else {
-          btn.innerHTML = '<svg class="check-pop" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12.5l5 5 10-11"/></svg> Checked out · ' + (st.outTime || "");
+          btn.innerHTML = '<svg class="check-pop" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12.5l5 5 10-11"/></svg> Checked out · ' + (st.outTime || "") + (st.dayKind === "h" ? " · Half Day" : "");
           btn.classList.add("done-state");
           btn.style.background = "var(--success-bg)";
         }
@@ -5892,7 +5909,7 @@
       function monthlyReport(name){
         var prof = profilesByName[name];
         var rt = realToday();
-        var res = { hours:0, present:[], leave:[], absent:[] };
+        var res = { hours:0, present:[], half:[], short:[], leave:[], absent:[] };
         if (!prof) return res;
         var byDate = {};
         attHistRows.forEach(function(r){ if (r.userId === prof.id) byDate[r.workDate] = r; });
@@ -5901,7 +5918,10 @@
           if (ds < "2026-12-11") continue; /* app attendance starts 11 Dec 2026; earlier days are in the Sheet only */
           var row = byDate[ds];
           if (row){
-            res.present.push(d);
+            var kind = row.dayKind || attDayKind(row.durMin || 0, !!row.outAt);
+            if (kind === "h") res.half.push(d);
+            else if (kind === "s") res.short.push(d);
+            else res.present.push(d);
             res.hours += row.durMin || 0;
           } else if (approvedLeaveOn(name, ds)){
             res.leave.push(d);
@@ -5976,7 +5996,7 @@
         var people = (role === "admin" && repTeamFilter !== "all")
           ? allPeople.filter(function(r){ return r.teamKey === repTeamFilter; })
           : allPeople;
-        var totH = 0, totP = 0, totL = 0, totA = 0;
+        var totH = 0, totP = 0, totHalf = 0, totL = 0, totA = 0;
         var teamAgg = {}, teamOrder = [];
         /* Tabs sit where the section label was circled: the label below
            them now names the visible slice and its headcount. */
@@ -5992,13 +6012,15 @@
         list.innerHTML = "";
         people.forEach(function(r){
           var rep = monthlyReport(r.name);
-          totH += rep.hours; totP += rep.present.length; totL += rep.leave.length; totA += rep.absent.length;
-          if (!teamAgg[r.teamLabel]){ teamAgg[r.teamLabel] = { hours:0, p:0, l:0, a:0, color:r.color }; teamOrder.push(r.teamLabel); }
+          totH += rep.hours; totP += rep.present.length; totHalf += rep.half.length; totL += rep.leave.length; totA += rep.absent.length;
+          if (!teamAgg[r.teamLabel]){ teamAgg[r.teamLabel] = { hours:0, p:0, h:0, l:0, a:0, color:r.color }; teamOrder.push(r.teamLabel); }
           var ta = teamAgg[r.teamLabel];
-          ta.hours += rep.hours; ta.p += rep.present.length; ta.l += rep.leave.length; ta.a += rep.absent.length;
+          ta.hours += rep.hours; ta.p += rep.present.length; ta.h += rep.half.length; ta.l += rep.leave.length; ta.a += rep.absent.length;
           var counts =
             '<div class="rep-counts">' +
             repCount("p", "Present", rep.present.length) +
+            '<span class="sep">·</span>' +
+            repCount("h", "Half Day", rep.half.length) +
             '<span class="sep">·</span>' +
             repCount("l", "Leave", rep.leave.length) +
             '<span class="sep">·</span>' +
@@ -6006,6 +6028,7 @@
             '</div>';
           var dates = "";
           if (rep.present.length) dates += repDate("p", "Present", repDays(rep.present));
+          if (rep.half.length) dates += repDate("h", "Half Day", repDays(rep.half));
           if (rep.leave.length) dates += repDate("l", "Leave", repDays(rep.leave));
           if (rep.absent.length) dates += repDate("a", "Absent", repDays(rep.absent));
           var row = document.createElement("div");
@@ -6025,12 +6048,13 @@
           list.appendChild(row);
         });
         $("#repSummary").innerHTML =
-          '<div class="rep-sum">' + donutWrap(totP, totL, totA, "lg", "1.75rem") +
+          '<div class="rep-sum">' + donutWrap(totP + totHalf, totL, totA, "lg", "1.75rem") +
           '<div class="rep-sum-main">' +
           '<p class="sub" style="font-size:0.875rem;">Total hours · ' + MONTHS_FULL[realToday().m] + ' ' + realToday().y + '</p>' +
           '<p style="margin-top:0.125rem;"><span style="font-size:2.125rem; font-weight:800; letter-spacing:-0.03em;">' + fmtHM(totH) + '</span></p>' +
           '<div class="rep-legend" style="margin-top:0.625rem;">' +
           repLeg("p", "Present", totP, "") +
+          repLeg("h", "Half Day", totHalf, "") +
           repLeg("l", "On leave", totL, "") +
           repLeg("a", "Absent", totA, "") +
           '</div>' +
@@ -6038,7 +6062,7 @@
         if (!people.length){
           list.innerHTML = '<div class="list-row" style="cursor:default;"><div class="grow"><p class="sub">No attendance yet.</p></div></div>';
         }
-        if (!totP && !totL && !totA){
+        if (!totP && !totHalf && !totL && !totA){
           $("#repSummary").insertAdjacentHTML("beforeend", '<p class="sub" style="margin-top:0.625rem;">No attendance yet.</p>');
         }
         var tw = $("#repTeams");
@@ -6049,7 +6073,7 @@
           row.className = "team-bar-row";
           row.innerHTML =
             '<div class="team-bar-head"><span class="team-dot" style="background:' + t2.color + ';"></span><span class="nm">' + esc(k) + '</span><span class="pc">' + fmtHM(t2.hours) + '</span></div>' +
-            '<p class="sub" style="margin-top:0.25rem;">' + t2.p + ' present · ' + t2.l + ' leave · ' + t2.a + ' absent</p>';
+            '<p class="sub" style="margin-top:0.25rem;">' + t2.p + ' present · ' + t2.h + ' half day · ' + t2.l + ' leave · ' + t2.a + ' absent</p>';
           tw.appendChild(row);
         });
         /* The By-team breakdown is redundant while one team is the
@@ -6084,7 +6108,8 @@
         attHistRows.forEach(function(r){ if (prof && r.userId === prof.id && r.workDate === ds) row = r; });
         if (row){
           if (row.outAt){
-            return { kind:"p", title:label, chip:'<span class="chip solid-p">Present</span>', sub:"In " + row.inT + " · Out " + row.outT + " · " + fmtHM(row.durMin) };
+            var kind = row.dayKind || attDayKind(row.durMin || 0, true);
+            return { kind:kind === "s" ? "a" : kind, title:label, chip:'<span class="chip solid-' + (kind === "s" ? "a" : kind) + '">' + attDayLabel(kind) + '</span>', sub:"In " + row.inT + " · Out " + row.outT + " · " + fmtHM(row.durMin) };
           }
           return { kind:"p", title:label, chip:'<span class="chip solid-p">Present</span>', sub:"In " + row.inT + " · Check-out missing" };
         }
@@ -6103,12 +6128,14 @@
           ? acct.roleLabel + " · " + (acct.teamName ? acct.teamName : "All teams")
           : r.teamLabel;
         $("#repMemberSummary").innerHTML =
-          '<div class="rep-sum">' + donutWrap(rep.present.length, rep.leave.length, rep.absent.length, "lg", "1.75rem") +
+          '<div class="rep-sum">' + donutWrap(rep.present.length + rep.half.length, rep.leave.length, rep.absent.length, "lg", "1.75rem") +
           '<div class="rep-sum-main">' +
           '<p class="sub" style="font-size:0.875rem;">Total hours · ' + MONTHS_FULL[realToday().m] + ' ' + realToday().y + '</p>' +
           '<p style="margin-top:0.125rem;"><span style="font-size:2.125rem; font-weight:800; letter-spacing:-0.03em;">' + fmtHM(rep.hours) + '</span></p>' +
           '<div class="rep-counts" style="margin-top:0.625rem;">' +
           repCount("p", "Present", rep.present.length) +
+          '<span class="sep">·</span>' +
+          repCount("h", "Half Day", rep.half.length) +
           '<span class="sep">·</span>' +
           repCount("l", "Leave", rep.leave.length) +
           '<span class="sep">·</span>' +
@@ -8871,10 +8898,10 @@
       var admReport = $("#admReport");
       if (admReport) admReport.addEventListener("click", function(){
         var month = todayIST().slice(0,7);
-        var lines = ["Date,Name,Check-in,Check-out,Total"];
+        var lines = ["Date,Name,Check-in,Check-out,Total,Status"];
         attHistRows.filter(function(a){ return a.workDate.slice(0,7) === month; })
           .sort(function(a,b){ return a.workDate < b.workDate ? -1 : 1; })
-          .forEach(function(a){ lines.push([a.workDate, '"' + a.name + '"', a.inT, a.outT || "Miss Check Out", a.total].join(",")); });
+          .forEach(function(a){ lines.push([a.workDate, '"' + a.name + '"', a.inT, a.outT || "Miss Check Out", a.total, a.outAt ? attDayLabel(a.dayKind || attDayKind(a.durMin || 0, true)) : "Check-out missing"].join(",")); });
         downloadFile("attendance-report-" + month + ".csv", lines.join("\n"), "text/csv");
         toast("Report downloaded");
       });
@@ -9060,7 +9087,7 @@
         rosterProfiles.forEach(function(x){ if (x.id===p.id) r=x; });
         if (r && r.onLeave) return { txt:"On leave today", inn:false };
         if (r && r.status==="in") return { txt:"Checked in at "+r.inTime, inn:true };
-        if (r && r.status==="out") return { txt:"Checked out at "+r.outTime+" · "+r.total, inn:false };
+        if (r && r.status==="out") return { txt:"Checked out at "+r.outTime+" · "+r.total+(r.dayKind==="h" ? " · Half Day" : ""), inn:false };
         return { txt:"Not checked in yet", inn:false };
       }
       function devTaskStatus(t){
