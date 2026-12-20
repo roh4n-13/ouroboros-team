@@ -17,7 +17,7 @@
    index.html must replace the cached shell on installed phones.
    Bumped v6 -> v7 with leave (no balance), geofenced check-out and
    the unified Inbox approvals (2026-12-10). */
-const CACHE = 'ouroboros-app-v54';
+const CACHE = 'ouroboros-app-v55';
 const CORE = [
   './',
   'index.html',

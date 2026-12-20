@@ -3294,7 +3294,7 @@
          more is a full Present day. */
       function attDayKind(durMin, hasOut){
         if (!hasOut) return "p";
-        if (durMin >= 480) return "p";
+        if (durMin >= 475) return "p";
         if (durMin >= 235) return "h";
         return "s";
       }
@@ -5078,7 +5078,7 @@
         toast("Checked out at " + fmtTimeIST(outIso) + (attDayKind(mins, true) === "h" ? " · Half Day" : ""));
       }
       /* Early / Half Day gate before the location check: under
-         3h 55m warns Half Day will not count; 3h 55m to under 8h
+         3h 55m warns Half Day will not count; 3h 55m to under 7h 55m
          asks the Half Day reason. Continue runs the normal
          geofenced check-out (or outside request) flow. */
       var halfDayWrapSheet = $("#halfDayWrapSheet");
@@ -5105,8 +5105,8 @@
         var st = attState();
         var mins = st.inAt ? Math.round((Date.now() - st.inAt) / 60000) : 0;
         var reason = $("#halfDayReason").value.trim();
-        if (mins >= 235 && mins < 480 && !reason){ toast("Please write the Half Day reason"); return; }
-        pendingCheckoutReason = mins >= 235 && mins < 480 ? reason : "";
+        if (mins >= 235 && mins < 475 && !reason){ toast("Please write the Half Day reason"); return; }
+        pendingCheckoutReason = mins >= 235 && mins < 475 ? reason : "";
         requestCloseSheet("halfday", closeHalfDay);
         if (halfDayContinue) await halfDayContinue();
       });
@@ -5132,7 +5132,7 @@
             }
           } else {
             var minsNow = st.inAt ? Math.round((Date.now() - st.inAt) / 60000) : 999;
-            if (minsNow < 480){
+            if (minsNow < 475){
               var btnEl = this;
               openHalfDayGate(minsNow, async function(){
                 try{
