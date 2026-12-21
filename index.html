@@ -419,44 +419,6 @@
       .toast.show{ opacity:1; transform:translate(-50%,0); }
       .toast svg{ color:#7BD8AE; flex:none; }
 
-      /* ---------- Tap-to-update popup ----------
-         Big and centred so nobody misses a new version. Sits above
-         sheets/pickers (75) and below the toast (80). Update is
-         compulsory (Rohan, 11 Dec 2026): no Later button, the
-         popup stays until Update now is tapped. */
-      .update-wrap{
-        position:absolute; inset:0; z-index:78;
-        display:flex; align-items:center; justify-content:center;
-        padding:1.5rem; background:rgba(20,20,25,.45);
-        opacity:0; pointer-events:none;
-        transition:opacity .3s var(--ease);
-      }
-      .update-wrap.show{ opacity:1; pointer-events:auto; }
-      .update-card{
-        width:100%; max-width:21rem; text-align:center;
-        background:var(--card); color:var(--ink);
-        border-radius:1.75rem; padding:1.75rem 1.5rem 1.25rem;
-        box-shadow:0 1.25rem 3rem rgba(0,0,0,.28);
-        transform:scale(.92) translateY(0.75rem);
-        transition:transform .35s var(--spring);
-      }
-      .update-wrap.show .update-card{ transform:scale(1) translateY(0); }
-      .update-icon{
-        width:3.75rem; height:3.75rem; margin:0 auto 1rem;
-        border-radius:50%; background:var(--accent); color:#fff;
-        display:flex; align-items:center; justify-content:center;
-        box-shadow:0 0.5rem 1.25rem rgba(226,67,15,.38);
-      }
-      .update-title{ font-size:1.375rem; font-weight:700; letter-spacing:-0.02em; line-height:1.25; }
-      .update-sub{ font-size:0.9375rem; font-weight:500; color:var(--sec); line-height:1.45; margin-top:0.5rem; }
-      .update-btn{
-        width:100%; height:3.5rem; margin-top:1.375rem;
-        border-radius:1.125rem; background:var(--accent); color:#fff;
-        font-size:1.0625rem; font-weight:700;
-        box-shadow:0 0.5rem 1.25rem rgba(226,67,15,.32);
-        transition:transform .18s var(--ease);
-      }
-      .update-btn:active{ transform:scale(.97); }
 
       /* ---------- full-screen photo viewer ----------
          Always dark, whatever the app theme: near-black surround,
@@ -2387,17 +2349,6 @@
         <span id="toastTxt">Done</span>
       </div>
 
-      <!-- ================= UPDATE POPUP ================= -->
-      <div class="update-wrap" id="updateWrap" role="dialog" aria-modal="true" aria-label="New version available">
-        <div class="update-card">
-          <div class="update-icon">
-            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M6.5 10.5L12 16l5.5-5.5"/><path d="M4 20h16"/></svg>
-          </div>
-          <p class="update-title">New version available</p>
-          <p class="update-sub">Tap Update to get the latest version. Your login and data stay safe.</p>
-          <button class="update-btn" id="updateBtn" type="button">Update now</button>
-        </div>
-      </div>
 
     </div>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
@@ -3157,19 +3108,51 @@
           }
         });
       }
-      /* ---------------- tap-to-update ----------------
-         Register the service worker on load (no notification
-         permission is asked here — that stays in enablePush).
-         When a new version is installed and waiting, show the
-         update banner; tapping it activates the new worker and
-         reloads once, so nobody has to uninstall or close the
-         app from recents to get an update. First install never
-         shows the banner and never reloads. */
-      var swReg = null, swWaiting = null, swUpdateTapped = false, swLastCheck = 0;
-      function showUpdateBanner(worker){
-        swWaiting = worker;
-        var el = $("#updateWrap");
-        if (el) el.classList.add("show");
+      /* ---------------- silent background auto-update ----------------
+         Rohan, 21 Dec 2026: no "Update now" popup, ever. The new
+         service worker installs and activates by itself in the
+         background (skipWaiting in sw.js). The open page keeps
+         running the version it loaded with — nobody is switched
+         mid-task. The new version takes over silently at a safe
+         moment only:
+           - within the first 10 seconds after opening, before the
+             member has touched anything, one quiet reload; or
+           - when the member returns to the app after it was in the
+             background, if no sheet/form is open; or
+           - on the next app open (the shell cache is refreshed in
+             the background on every navigation).
+         A sessionStorage timestamp guards against reload loops:
+         at most one automatic reload every 10 minutes, so a
+         repeat-update cycle can never spin. First install never
+         reloads. */
+      var swReg = null, swLastCheck = 0;
+      var swPageLoadedAt = Date.now();
+      var swHadController = !!navigator.serviceWorker && !!navigator.serviceWorker.controller;
+      var swInteracted = false, swPendingUpdate = false, swReloading = false;
+      ["pointerdown", "keydown", "input"].forEach(function(ev){
+        document.addEventListener(ev, function(){ swInteracted = true; }, { passive:true });
+      });
+      function swSheetOpen(){
+        return !!document.querySelector(".picker-wrap.open, .sheet-wrap.open, .pv-wrap.open");
+      }
+      function swEditing(){
+        var ae = document.activeElement;
+        return !!(ae && (ae.tagName === "INPUT" || ae.tagName === "TEXTAREA" || ae.tagName === "SELECT" || ae.isContentEditable));
+      }
+      function swSafeToReload(early){
+        if (swReloading || swSheetOpen() || swEditing()) return false;
+        if (early && (swInteracted || Date.now() - swPageLoadedAt > 10000)) return false;
+        try {
+          var last = parseInt(sessionStorage.getItem("ouroboros-auto-reload-at") || "0", 10);
+          if (Date.now() - last < 10 * 60 * 1000) return false;
+        } catch(e){}
+        return true;
+      }
+      function swSilentReload(early){
+        if (!swSafeToReload(early)) { swPendingUpdate = true; return; }
+        swReloading = true;
+        try { sessionStorage.setItem("ouroboros-auto-reload-at", String(Date.now())); } catch(e){}
+        window.location.reload();
       }
       function checkForUpdate(){
         if (!swReg) return;
@@ -3182,47 +3165,33 @@
         navigator.serviceWorker.register("sw.js", { scope: "./", updateViaCache: "none" }).then(function(reg){
           swReg = reg;
           swLastCheck = Date.now();
-          if (reg.waiting && navigator.serviceWorker.controller) showUpdateBanner(reg.waiting);
-          reg.addEventListener("updatefound", function(){
-            var nw = reg.installing;
-            if (!nw) return;
-            nw.addEventListener("statechange", function(){
-              if (nw.state === "installed" && navigator.serviceWorker.controller) showUpdateBanner(nw);
-            });
-          });
+          /* Clear any worker left waiting by the old tap-to-update
+             flow — silently, no popup. */
+          if (reg.waiting && navigator.serviceWorker.controller){
+            try { reg.waiting.postMessage({ type: "SKIP_WAITING" }); } catch(e){}
+          }
           /* Force an update check on every app open, so a new
              version is found at once instead of waiting for the
-             browser's own throttled check. */
+             browser's own throttled check. It activates by itself;
+             controllerchange below decides the safe reload. */
           try {
             var up = reg.update();
-            if (up && up.then) up.then(function(){
-              if (reg.waiting && navigator.serviceWorker.controller) showUpdateBanner(reg.waiting);
-            }).catch(function(){});
+            if (up && up.catch) up.catch(function(){});
           } catch(e){}
         }).catch(function(){});
         navigator.serviceWorker.addEventListener("controllerchange", function(){
-          if (!swUpdateTapped) return;
-          swUpdateTapped = false;
-          window.location.reload();
+          if (!swHadController){ swHadController = true; return; } /* first install */
+          swSilentReload(true);
         });
         document.addEventListener("visibilitychange", function(){
-          if (!document.hidden) checkForUpdate();
+          if (document.hidden) return;
+          checkForUpdate();
+          /* Returning to the app is a natural refresh point: if a
+             new version activated while we were away and no
+             sheet/form is open, reload once, quietly. */
+          if (swPendingUpdate) swSilentReload(false);
         });
         window.addEventListener("focus", checkForUpdate);
-        var updateBtn = $("#updateBtn");
-        if (updateBtn) updateBtn.addEventListener("click", function(){
-          updateBtn.textContent = "Updating…";
-          swUpdateTapped = true;
-          if (swWaiting){
-            try { swWaiting.postMessage({ type: "SKIP_WAITING" }); } catch(e){}
-            /* If controllerchange does not arrive, reload anyway —
-               navigations are network-first, so a reload always
-               loads the newest shell. */
-            setTimeout(function(){ if (swUpdateTapped) window.location.reload(); }, 3000);
-          } else {
-            window.location.reload();
-          }
-        });
       }
       var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       /* Motion toggle (You tab): ON = the full spring motion system;

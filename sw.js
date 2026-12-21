@@ -17,7 +17,7 @@
    index.html must replace the cached shell on installed phones.
    Bumped v6 -> v7 with leave (no balance), geofenced check-out and
    the unified Inbox approvals (2026-12-10). */
-const CACHE = 'ouroboros-app-v56';
+const CACHE = 'ouroboros-app-v57';
 const CORE = [
   './',
   'index.html',
@@ -35,10 +35,14 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE).then((cache) => cache.addAll(CORE)).catch(() => {})
   );
-  /* First install activates at once. An update waits until the
-     user taps "tap to update" in the app, which posts
-     SKIP_WAITING below — nobody is switched mid-task. */
-  if (!self.registration.active) self.skipWaiting();
+  /* Silent background auto-update (Rohan, 21 Dec 2026): a new
+     version activates by itself, no "Update now" popup and no
+     tap. The already-open page keeps running the version it
+     loaded with; index.html reloads quietly only at a safe
+     moment (just after opening before any touch, on return
+     from background with no sheet open, or next app open), so
+     nobody is switched mid-task. */
+  self.skipWaiting();
 });
 
 self.addEventListener('message', (event) => {
@@ -62,8 +66,8 @@ self.addEventListener('fetch', (event) => {
   if (req.mode === 'navigate') {
     // Cache first so the app opens instantly like a native app — no
     // blank/reload flash. Fresh HTML is fetched in the background and
-    // cached for next open; a new service worker still surfaces the
-    // in-app "Update now" banner, so updates are never forced mid-task.
+    // cached for next open, so updates apply silently on next open
+    // with no popup and no tap.
     event.respondWith(
       caches.match('./').then((cached) => {
         const network = fetch(req).then((res) => {
