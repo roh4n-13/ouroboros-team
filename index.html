@@ -2539,7 +2539,14 @@
         try{ if (sb) await sb.from("activity_log").insert({ task_id: taskId, actor_id: currentUser.id, action: action, detail: detail }); }catch(e){}
       }
       async function uploadPhoto(path, blob){
-        var res = await sb.storage.from("proofs").upload(path, blob, { contentType:"image/jpeg", upsert:false });
+        /* One automatic retry: on a slow connection a single upload
+           attempt can time out even though the photo is fine
+           (Pragati, 21 Dec 2026 — "Couldn't send for approval"). */
+        var res = await sb.storage.from("proofs").upload(path, blob, { contentType:"image/jpeg", upsert:true });
+        if (res.error){
+          await new Promise(function(r){ setTimeout(r, 1200); });
+          res = await sb.storage.from("proofs").upload(path, blob, { contentType:"image/jpeg", upsert:true });
+        }
         if (res.error) throw res.error;
       }
       function photoUrlFor(path){ if (!path) return null; return photoUrlCache[path] || null; }
@@ -7362,22 +7369,26 @@
         if (!t || !t.submission) return;
         var note = $("#fixNote").value.trim();
         var subId = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : ("sub-" + Date.now() + "-" + Math.floor(Math.random() * 1e6));
-        var teamRow = teamByName(t.team);
-        if (!teamRow){ toast("Couldn't resubmit — try again"); return; }
+        /* Path from the task's own team_id, never a name lookup:
+           proofs_upload RLS requires the first path segment to be
+           the uploader's team, and a duplicate team name would make
+           teamByName return the wrong row. */
+        var teamIdForPath = t.teamId || (teamByName(t.team) || {}).id;
+        if (!teamIdForPath){ toast("Couldn't resubmit — try again"); return; }
         /* A new submission row per resubmit (live model); if no new
            photo was picked, reuse the previous submission's photos. */
         var paths = (t.afterPhotoPaths && t.afterPhotoPaths.length) ? t.afterPhotoPaths.slice() : [];
         try{
           if (fixPhotoBlob){
-            var path = teamRow.id + "/" + t.id + "/" + subId + "_0.jpg";
-            await uploadPhoto(path, fixPhotoBlob);
+            var path = teamIdForPath + "/" + t.id + "/" + subId + "_0.jpg";
+            try{ await uploadPhoto(path, fixPhotoBlob); }
+            catch(upErr){ toast("Couldn't upload the photo — check your connection and try again"); return; }
             paths = [path];
           }
           if (!paths.length && t.afterPhotoRequired){ toast("Add a photo to resubmit"); return; }
           var ins = await sb.from("submissions").insert({ id:subId, task_id:t.id, submitted_by:currentUser.id, note:note, photo_paths:paths, decision:"pending" }).select("id").single();
           if (ins.error) throw ins.error;
-          var terr = (await sb.from("tasks").update({ status:"submitted" }).eq("id", t.id)).error;
-          if (terr) throw terr;
+          try{ await sb.from("tasks").update({ status:"submitted" }).eq("id", t.id); }catch(_terr){}
           await logActivity(t.id, "resubmitted", "Resubmitted by " + t.first + (note ? ' — "' + note + '"' : ""));
           await notifyUsers(approverIdsFor(t), "submitted", t.assignee + ' resubmitted "' + t.title + '" for approval', { task_id:t.id });
           fixPhotoData = null; fixPhotoBlob = null;
@@ -7470,19 +7481,24 @@
         /* the photo is compulsory only when the task requires it */
         if (t.afterPhotoRequired && (!submitPhotoData || !submitPhotoBlob)){ toast("Add an after photo first — this task requires one"); return; }
         var subId = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : ("sub-" + Date.now() + "-" + Math.floor(Math.random() * 1e6));
-        var teamRow = teamByName(t.team);
-        if (!teamRow){ toast("Couldn't send for approval — try again"); return; }
-        var path = teamRow.id + "/" + t.id + "/" + subId + "_0.jpg";
+        var teamIdForPath = t.teamId || (teamByName(t.team) || {}).id;
+        if (!teamIdForPath){ toast("Couldn't send for approval — try again"); return; }
+        var path = teamIdForPath + "/" + t.id + "/" + subId + "_0.jpg";
         try{
           var paths = [];
           if (submitPhotoData && submitPhotoBlob){
-            await uploadPhoto(path, submitPhotoBlob);
+            try{ await uploadPhoto(path, submitPhotoBlob); }
+            catch(upErr){ toast("Couldn't upload the photo — check your connection and try again"); return; }
             paths = [path];
           }
           var ins = await sb.from("submissions").insert({ id:subId, task_id:t.id, submitted_by:currentUser.id, note:"", photo_paths:paths, decision:"pending" }).select("id").single();
           if (ins.error) throw ins.error;
-          var terr = (await sb.from("tasks").update({ status:"submitted" }).eq("id", t.id)).error;
-          if (terr) throw terr;
+          /* The submission row IS the approval request (Inbox reads
+             it directly). If the status flip fails after the insert
+             landed, the request still reached the approvers — never
+             report that as a failure or the member resends and
+             duplicates it. */
+          try{ await sb.from("tasks").update({ status:"submitted" }).eq("id", t.id); }catch(_terr){}
           await logActivity(t.id, "submitted", "Submitted for approval by " + t.first);
           await notifyUsers(approverIdsFor(t), "submitted", t.assignee + ' submitted "' + t.title + '" for approval', { task_id:t.id });
           submitPhotoData = null; submitPhotoBlob = null;
