@@ -3129,8 +3129,9 @@
       var swPageLoadedAt = Date.now();
       var swHadController = !!navigator.serviceWorker && !!navigator.serviceWorker.controller;
       var swInteracted = false, swPendingUpdate = false, swReloading = false;
+      var swLastInteractAt = 0;
       ["pointerdown", "keydown", "input"].forEach(function(ev){
-        document.addEventListener(ev, function(){ swInteracted = true; }, { passive:true });
+        document.addEventListener(ev, function(){ swInteracted = true; swLastInteractAt = Date.now(); }, { passive:true });
       });
       function swSheetOpen(){
         return !!document.querySelector(".picker-wrap.open, .sheet-wrap.open, .pv-wrap.open");
@@ -3141,7 +3142,7 @@
       }
       function swSafeToReload(early){
         if (swReloading || swSheetOpen() || swEditing()) return false;
-        if (early && (swInteracted || Date.now() - swPageLoadedAt > 10000)) return false;
+        if (early && swInteracted && Date.now() - swPageLoadedAt > 30000) return false;
         try {
           var last = parseInt(sessionStorage.getItem("ouroboros-auto-reload-at") || "0", 10);
           if (Date.now() - last < 10 * 60 * 1000) return false;
@@ -3157,7 +3158,7 @@
       function checkForUpdate(){
         if (!swReg) return;
         var now = Date.now();
-        if (now - swLastCheck < 15 * 60 * 1000) return;
+        if (now - swLastCheck < 60 * 1000) return;
         swLastCheck = now;
         try { var p = swReg.update(); if (p && p.catch) p.catch(function(){}); } catch(e){}
       }
@@ -3192,6 +3193,16 @@
           if (swPendingUpdate) swSilentReload(false);
         });
         window.addEventListener("focus", checkForUpdate);
+        /* v59: while the app stays open, check for a new version
+           every 2 minutes, and apply a pending one as soon as it is
+           safe: no sheet/form open, not typing, and no touch in the
+           last 30 seconds. This is what was missing — before, a
+           version found after the first 10 seconds waited until the
+           member left and returned to the app. */
+        setInterval(function(){
+          checkForUpdate();
+          if (swPendingUpdate && Date.now() - swLastInteractAt > 30000) swSilentReload(false);
+        }, 2 * 60 * 1000);
       }
       var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       /* Motion toggle (You tab): ON = the full spring motion system;
@@ -3264,18 +3275,15 @@
 
       /* ---------------- count-up ---------------- */
       function fmtHM(mins){ return Math.floor(mins/60) + "h " + (mins%60) + "m"; }
-      /* Half Day rule (Rohan, 19 Dec 2026): checkout after completing
-         4 hours but before 8 hours = Half Day, with a 5-minute grace
-         (3h 55m counts). Under that is not a Half Day; 8 hours or
-         more is a full Present day. */
+      /* No Half Day (Rohan, 24 Dec 2026): Half Day removed entirely.
+         Whoever came is Present for the full day, whatever the hours.
+         attDayKind always returns "p" so every label, report and
+         summary built on it shows Present only. */
       function attDayKind(durMin, hasOut){
-        if (!hasOut) return "p";
-        if (durMin >= 475) return "p";
-        if (durMin >= 235) return "h";
-        return "s";
+        return "p";
       }
       function attDayLabel(kind){
-        return kind === "h" ? "Half Day" : kind === "s" ? "Below 4h" : "Present";
+        return "Present";
       }
       function countUp(el){
         var target = parseInt(el.getAttribute("data-cu"), 10);
@@ -5108,7 +5116,7 @@
             }
           } else {
             var minsNow = st.inAt ? Math.round((Date.now() - st.inAt) / 60000) : 999;
-            if (minsNow < 475){
+            if (false){ /* Half Day gate removed 24 Dec 2026 */
               var btnEl = this;
               openHalfDayGate(minsNow, async function(){
                 try{
@@ -6081,7 +6089,6 @@
             '<div class="rep-counts">' +
             repCount("p", "Present", rep.present.length) +
             '<span class="sep">·</span>' +
-            repCount("h", "Half Day", rep.half.length) +
             '<span class="sep">·</span>' +
             repCount("l", "Leave", rep.leave.length) +
             '<span class="sep">·</span>' +
@@ -6089,7 +6096,6 @@
             '</div>';
           var dates = "";
           if (rep.present.length) dates += repDate("p", "Present", repDays(rep.present));
-          if (rep.half.length) dates += repDate("h", "Half Day", repDays(rep.half));
           if (rep.leave.length) dates += repDate("l", "Leave", repDays(rep.leave));
           if (rep.absent.length) dates += repDate("a", "Absent", repDays(rep.absent));
           var row = document.createElement("div");
@@ -6115,7 +6121,6 @@
           '<p style="margin-top:0.125rem;"><span style="font-size:2.125rem; font-weight:800; letter-spacing:-0.03em;">' + fmtHM(totH) + '</span></p>' +
           '<div class="rep-legend" style="margin-top:0.625rem;">' +
           repLeg("p", "Present", totP, "") +
-          repLeg("h", "Half Day", totHalf, "") +
           repLeg("l", "On leave", totL, "") +
           repLeg("a", "Absent", totA, "") +
           '</div>' +
@@ -6134,7 +6139,7 @@
           row.className = "team-bar-row";
           row.innerHTML =
             '<div class="team-bar-head"><span class="team-dot" style="background:' + t2.color + ';"></span><span class="nm">' + esc(k) + '</span><span class="pc">' + fmtHM(t2.hours) + '</span></div>' +
-            '<p class="sub" style="margin-top:0.25rem;">' + t2.p + ' present · ' + t2.h + ' half day · ' + t2.l + ' leave · ' + t2.a + ' absent</p>';
+            '<p class="sub" style="margin-top:0.25rem;">' + t2.p + ' present · ' + t2.l + ' leave · ' + t2.a + ' absent</p>';
           tw.appendChild(row);
         });
         /* The By-team breakdown is redundant while one team is the
@@ -6196,7 +6201,6 @@
           '<div class="rep-counts" style="margin-top:0.625rem;">' +
           repCount("p", "Present", rep.present.length) +
           '<span class="sep">·</span>' +
-          repCount("h", "Half Day", rep.half.length) +
           '<span class="sep">·</span>' +
           repCount("l", "Leave", rep.leave.length) +
           '<span class="sep">·</span>' +
