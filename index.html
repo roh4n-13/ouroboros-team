@@ -8944,14 +8944,21 @@
         var prof = profilesById[uid];
         var payload = { check_in_at: date + "T" + tin + ":00+05:30", check_out_at: tout ? date + "T" + tout + ":00+05:30" : null };
         try {
-          var existing = attHistRows.filter(function(a){ return a.userId === uid && a.workDate === date; })[0];
+          /* v58: look the row up on the server, not in the loaded list.
+             The loaded list can be a stale snapshot, which made this
+             fall into INSERT for a member who had already checked in;
+             that insert then failed (no admin insert policy, and the
+             organisation_id was missing), so the time never changed. */
+          var found = await sb.from("attendance").select("id").eq("user_id", uid).eq("work_date", date).maybeSingle();
+          if (found.error) throw found.error;
           var res;
-          if (existing) res = await sb.from("attendance").update(payload).eq("id", existing.id);
-          else res = await sb.from("attendance").insert(Object.assign({ user_id:uid, team_id:prof ? prof.team_id : null, work_date:date }, payload));
+          if (found.data) res = await sb.from("attendance").update(payload).eq("id", found.data.id).select("id");
+          else res = await sb.from("attendance").insert(Object.assign({ user_id:uid, organisation_id:ORG_ID, team_id:prof ? prof.team_id : null, work_date:date }, payload)).select("id");
           if (res.error) throw res.error;
+          if (!res.data || !res.data.length) throw new Error("No row was changed — permission may be missing");
           await loadAll(); renderAdminTools();
           toast("Attendance fixed for " + (prof ? prof.name : "member"));
-        } catch(e){ toast("Could not fix attendance — try again"); }
+        } catch(e){ toast("Could not fix attendance — " + ((e && e.message) || "try again")); }
       });
       var admToggle = $("#admToggleMember");
       if (admToggle) admToggle.addEventListener("click", async function(){
